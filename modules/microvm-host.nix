@@ -27,11 +27,6 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    microvm.vms = lib.mapAttrs (name: vm: {
-      flake = self;
-      inherit (vm) autostart;
-    }) cfg.vms;
-
     networking.interfaces = lib.mapAttrs' (name: vm:
       lib.nameValuePair vm.tapId {
         ipv4.addresses = [{

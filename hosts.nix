@@ -1,4 +1,4 @@
-{ inputs }:
+{ inputs, self }:
 let
   systemUsers = import ./users/users.nix { };
   users = systemUsers.users;
@@ -9,6 +9,7 @@ in {
     themeName = "gruvbox";
     enableThemeSpecialisations = false;
     enableDesktopSpecialisations = false;
+    additionalModules = [ self.modules.microvmHost ];
     desktopSpecialisations = [ "hyprland" ];
     systemProfiles = [ "gaming-workstation" ];
     hostName = "desktop";
@@ -77,6 +78,7 @@ in {
     hostName = "media";
     users = users;
     systemProfiles = [ "media-server" ];
+    additionalModules = [ self.modules.microvmHost ];
     monitors = [{
       name = "HDMI-A-1";
       description = "";

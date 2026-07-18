@@ -90,11 +90,24 @@
 
   outputs = inputs:
     let
-      inherit (inputs) nixpkgs;
+      inherit (inputs) nixpkgs self;
       lib = nixpkgs.lib;
+      collectModules = dir:
+        builtins.filter (f: lib.hasSuffix ".nix" f)
+        (lib.filesystem.listFilesRecursive dir);
+
+      registry = lib.evalModules {
+        modules = [{
+          options.modules = lib.mkOption {
+            type = lib.types.attrsOf lib.types.deferredModule;
+            default = { };
+          };
+        }] ++ (collectModules ./modules/registry);
+        specialArgs = { inherit inputs self; };
+      };
       mkSystem = import ./lib/mk-system.nix { inherit inputs; };
       mkDarwinSystem = import ./lib/mk-darwin-system.nix { inherit inputs; };
-      allHosts = import ./hosts.nix { inherit inputs; };
+      allHosts = import ./hosts.nix { inherit inputs self; };
 
       linuxHosts =
         lib.filterAttrs (name: config: !(config.isDarwin or false)) allHosts;
@@ -107,6 +120,7 @@
         (lib.filterAttrs (n: t: t == "regular" && lib.hasSuffix ".nix" n)
           (builtins.readDir ./microvms));
     in {
+      modules = registry.config.modules;
       nixosConfigurations =
         (lib.mapAttrs (name: config: mkSystem config) linuxHosts)
         // microvmConfigs;
