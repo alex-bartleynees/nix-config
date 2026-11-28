@@ -3,7 +3,7 @@
     imports = [ ./common/wayland.nix ];
     programs.hyprland = {
       enable = true;
-      withUWSM = true;
+      withUWSM = false;
       xwayland.enable = true;
     };
 
@@ -153,8 +153,6 @@
 
       home.packages = with pkgs; [ hyprpaper ];
 
-      xdg.configFile."uwsm/env".source =
-        "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
       stylix.targets.hyprland.enable = false;
 
       wayland.windowManager.hyprland = {
@@ -334,29 +332,17 @@
             }
           ];
 
-          # Lifecycle hooks (autostart & reload)
-          on = [
-            {
-              _args = [
-                "hyprland.start"
-                (lua ''
-                  function()
-                    hl.exec_cmd("nm-applet")
-                    hl.exec_cmd("blueman-applet")
-                  end'')
-              ];
-            }
-            {
-              _args = [
-                "config.reloaded"
-                (lua ''
-                  function()
-                    hl.exec_cmd("systemctl --user restart hyprland-session.target")
-                    hl.exec_cmd("systemctl --user restart waybar")
-                  end'')
-              ];
-            }
-          ];
+          # Lifecycle hooks (autostart)
+          on = [{
+            _args = [
+              "hyprland.start"
+              (lua ''
+                function()
+                  hl.exec_cmd("nm-applet")
+                  hl.exec_cmd("blueman-applet")
+                end'')
+            ];
+          }];
 
           # Key bindings
           bind = [
