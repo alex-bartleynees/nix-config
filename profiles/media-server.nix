@@ -203,8 +203,11 @@ in lib.mkIf config.profiles.media-server {
     # Disable hypridle — media server must never lock, suspend, or hibernate
     hypridle.enable = lib.mkForce false;
 
-    wayland.windowManager.hyprland.settings.windowrule =
-      [ "fullscreen on, match:class ^(com.moonlight_stream.Moonlight)$" ];
+    wayland.windowManager.hyprland.settings.window_rule = [{
+      name = "moonlight-fullscreen";
+      match.class = "^(com.moonlight_stream.Moonlight)$";
+      fullscreen = true;
+    }];
 
     systemd.user.services.moonlight = {
       Unit = {

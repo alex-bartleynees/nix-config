@@ -53,22 +53,31 @@
       toRef = m:
         if m.description != "" then "desc:${m.description}" else m.name;
 
-      toMonitorStr = m:
-        "${toRef m}" + ",${toString m.width}x${toString m.height}@${
-          toString (builtins.floor m.refresh)
-        }" + ",${toString m.x}x${toString m.y},${toString m.scale}"
-        + lib.optionalString m.vrr ",vrr,1"
-        + lib.optionalString (m.transform != 0)
-        ",transform,${toString ((360 - m.transform) / 90)}"
-        + lib.optionalString m.hdr
-        ",cm,hdr,sdrbrightness,${toString m.sdrBrightness},sdrsaturation,${
-          toString m.sdrSaturation
-        }";
+      toMonitorSpec = m:
+        {
+          output = toRef m;
+          mode = "${toString m.width}x${toString m.height}@${
+            toString (builtins.floor m.refresh)
+          }";
+          position = "${toString m.x}x${toString m.y}";
+          scale = m.scale;
+        } // lib.optionalAttrs m.vrr { vrr = 1; }
+        // lib.optionalAttrs (m.transform != 0) {
+          transform = (360 - m.transform) / 90;
+        } // lib.optionalAttrs m.hdr {
+          cm = "hdr";
+          sdrbrightness = m.sdrBrightness;
+          sdrsaturation = m.sdrSaturation;
+        };
 
       generatedMonitors = if monitors != [ ] then
-        map toMonitorStr monitors
-      else
-        [ ",preferred,auto,1" ];
+        map toMonitorSpec monitors
+      else [{
+        output = "";
+        mode = "preferred";
+        position = "auto";
+        scale = 1;
+      }];
 
       generatedWorkspaces = if monitors == [ ] || primaryMonitor == null then
         [ ]
@@ -79,32 +88,54 @@
             if hasSecondary then toRef secondaryMonitor else primaryRef;
           primaryWS = builtins.genList (i:
             let ws = i + 1;
-            in "${toString ws}, monitor:${primaryRef}${
-              lib.optionalString (ws == 1) ", default:true"
-            }") 5;
+            in {
+              workspace = toString ws;
+              monitor = primaryRef;
+            } // lib.optionalAttrs (ws == 1) { default = true; }) 5;
           secondaryWS = builtins.genList (i:
             let ws = i + 6;
-            in "${
-              toString ws
-            }, monitor:${secondaryRef}, layoutopt:direction:down${
-              lib.optionalString (ws == 6) ", default:true"
-            }") 5;
+            in {
+              workspace = toString ws;
+              monitor = secondaryRef;
+              layout_opts = { direction = "down"; };
+            } // lib.optionalAttrs (ws == 6) { default = true; }) 5;
         in if hasSecondary then
           primaryWS ++ secondaryWS
         else
           builtins.genList (i:
             let ws = i + 1;
-            in "${toString ws}, monitor:${primaryRef}${
-              lib.optionalString (ws == 1) ", default:true"
-            }") 10;
+            in {
+              workspace = toString ws;
+              monitor = primaryRef;
+            } // lib.optionalAttrs (ws == 1) { default = true; }) 10;
+
+      lua = lib.generators.mkLuaInline;
+      mod = "ALT";
+      terminal = "ghostty";
+      browser = "brave";
+      lock = "hyprlock";
+
+      mkBind = keys: action: { _args = [ keys (lua action) ]; };
+      mkBindOpts = keys: action: opts: { _args = [ keys (lua action) opts ]; };
+      mkExec = cmd: "hl.dsp.exec_cmd(${lib.generators.toLua { } cmd})";
+
+      workspaceBinds = lib.concatMap (i:
+        let key = toString (if i == 10 then 0 else i);
+        in [
+          (mkBind "${mod} + ${key}" "hl.dsp.focus({ workspace = ${toString i} })")
+          (mkBind "${mod} + SHIFT + ${key}"
+            "hl.dsp.window.move({ workspace = ${toString i} })")
+        ]) (lib.range 1 10);
     in {
       imports = [ ./common/linux-desktop.nix ];
 
       hypridle = {
         enable = true;
         wallpaper = background;
-        displayOffCommand = "${pkgs.hyprland}/bin/hyprctl dispatch dpms off";
-        displayOnCommand = "${pkgs.hyprland}/bin/hyprctl dispatch dpms on";
+        displayOffCommand =
+          "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+        displayOnCommand =
+          "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
       };
 
       waybar.sessionTarget = "hyprland-session.target";
@@ -128,6 +159,7 @@
 
       wayland.windowManager.hyprland = {
         enable = true;
+        configType = "lua";
         package = null;
         portalPackage = null;
         systemd.enable = true;
@@ -135,284 +167,434 @@
 
         settings = {
           monitor = generatedMonitors;
-          workspace = generatedWorkspaces;
-
-          # Variables
-          "$mod" = "ALT";
-          "$terminal" = "ghostty";
-          "$browser" = "brave";
-          "$lock" = "hyprlock";
-
-          # General settings
-          general = {
-            gaps_in = 10;
-            gaps_out = 10;
-            border_size = 3;
-            "col.active_border" = lib.mkForce (hexToRgb colors.active_border);
-            "col.inactive_border" =
-              lib.mkForce (hexToRgb colors.inactive_border);
-            resize_on_border = false;
-            allow_tearing = true;
-            layout = "dwindle";
-          };
-
-          # Decoration
-          decoration = {
-            rounding = 5;
-            active_opacity = 1.0;
-            inactive_opacity = 1.0;
-            blur = { enabled = false; };
-          };
-
-          # Animations
-          animations = {
-            enabled = true;
-            bezier = "myBezier, 0.05, 0.9, 0.1, 1.05";
-
-            animation = [
-              "windows, 1, 4, myBezier"
-              "windowsOut, 1, 4, default, popin 80%"
-              "border, 1, 6, default"
-              "borderangle, 1, 5, default"
-              "fade, 1, 4, default"
-              "workspaces, 1, 3, default"
-            ];
-          };
-
-          # Dwindle layout
-          dwindle = { preserve_split = true; };
-
-          # Scrolling layout
-          scrolling = {
-            fullscreen_on_one_column = true;
-            column_width = 1;
-            focus_fit_method = 0;
-            follow_focus = true;
-            follow_min_visible = 0.4;
-            explicit_column_widths = "0.333, 0.5, 0.667, 1.0";
-            direction = "right";
-          };
-
-          # Group styling
-          group = {
-            "col.border_active" = lib.mkForce (hexToRgb colors.active_border);
-            "col.border_inactive" =
-              lib.mkForce (hexToRgb colors.inactive_border);
-            "col.border_locked_active" =
-              lib.mkForce (hexToRgb colors.locked_active);
-            "col.border_locked_inactive" =
-              lib.mkForce (hexToRgb colors.locked_inactive);
-
-            groupbar = {
-              enabled = true;
-              font_family = "JetBrainsMono Nerd Font";
-              font_size = 12;
-              gradients = false;
-              height = 16;
-              priority = 3;
-              render_titles = true;
-              scrolling = true;
-              text_color = lib.mkForce (hexToRgb colors.text);
-              "col.active" = lib.mkForce (hexToRgb colors.groupbar_active);
-              "col.inactive" = lib.mkForce (hexToRgb colors.groupbar_inactive);
-              "col.locked_active" =
-                lib.mkForce (hexToRgb colors.groupbar_locked_active);
-              "col.locked_inactive" =
-                lib.mkForce (hexToRgb colors.groupbar_locked_inactive);
-            };
-          };
-
-          # Input configuration
-          input = {
-            kb_layout = "us";
-            follow_mouse = 1;
-
-            touchpad = { natural_scroll = true; };
-
-            sensitivity = 0;
-          };
-
-          gesture = [
-            "3, right, workspace, +1"
-            "3, left, workspace, -1"
-            "3, up, fullscreen"
-            "3, down, close"
-            "4, right, workspace, +1"
-            "4, left, workspace, -1"
-          ];
+          workspace_rule = generatedWorkspaces;
 
           # Environment variables
-          env = [ "XCURSOR_SIZE,24" "HYPRCURSOR_SIZE,24" ];
-
-          # Autostart
-          exec = [
-            "systemctl --user restart hyprland-session.target"
-            "systemctl --user restart waybar"
+          env = [
+            { _args = [ "XCURSOR_SIZE" "24" ]; }
+            { _args = [ "HYPRCURSOR_SIZE" "24" ]; }
           ];
-          exec-once = [ "nm-applet" "blueman-applet" ];
+
+          # Core compositor configuration
+          config = {
+            general = {
+              gaps_in = 10;
+              gaps_out = 10;
+              border_size = 3;
+              col = {
+                active_border = hexToRgb colors.active_border;
+                inactive_border = hexToRgb colors.inactive_border;
+              };
+              resize_on_border = false;
+              allow_tearing = true;
+              layout = "dwindle";
+            };
+
+            decoration = {
+              rounding = 5;
+              active_opacity = 1.0;
+              inactive_opacity = 1.0;
+              blur = { enabled = false; };
+            };
+
+            animations = { enabled = true; };
+
+            dwindle = { preserve_split = true; };
+
+            scrolling = {
+              fullscreen_on_one_column = true;
+              column_width = 1;
+              focus_fit_method = 0;
+              follow_focus = true;
+              follow_min_visible = 0.4;
+              explicit_column_widths = "0.333, 0.5, 0.667, 1.0";
+              direction = "right";
+            };
+
+            group = {
+              col = {
+                border_active = hexToRgb colors.active_border;
+                border_inactive = hexToRgb colors.inactive_border;
+                border_locked_active = hexToRgb colors.locked_active;
+                border_locked_inactive = hexToRgb colors.locked_inactive;
+              };
+
+              groupbar = {
+                enabled = true;
+                font_family = "JetBrainsMono Nerd Font";
+                font_size = 12;
+                gradients = false;
+                height = 16;
+                priority = 3;
+                render_titles = true;
+                scrolling = true;
+                text_color = hexToRgb colors.text;
+                col = {
+                  active = hexToRgb colors.groupbar_active;
+                  inactive = hexToRgb colors.groupbar_inactive;
+                  locked_active = hexToRgb colors.groupbar_locked_active;
+                  locked_inactive = hexToRgb colors.groupbar_locked_inactive;
+                };
+              };
+            };
+
+            input = {
+              kb_layout = "us";
+              follow_mouse = 1;
+              touchpad = { natural_scroll = true; };
+              sensitivity = 0;
+            };
+
+            misc = {
+              force_default_wallpaper = 0;
+              disable_hyprland_logo = true;
+              enable_swallow = true;
+              swallow_regex = "^(ghostty|kitty|alacritty)$";
+              vrr = 1;
+            };
+
+            cursor = { no_hardware_cursors = true; };
+
+            xwayland = { force_zero_scaling = true; };
+          };
+
+          # Animation curves
+          curve = [{
+            _args = [
+              "myBezier"
+              {
+                type = "bezier";
+                points = [ [ 0.05 0.9 ] [ 0.1 1.05 ] ];
+              }
+            ];
+          }];
+
+          # Animations
+          animation = [
+            {
+              leaf = "windows";
+              enabled = true;
+              speed = 4;
+              bezier = "myBezier";
+            }
+            {
+              leaf = "windowsOut";
+              enabled = true;
+              speed = 4;
+              bezier = "default";
+              style = "popin 80%";
+            }
+            {
+              leaf = "border";
+              enabled = true;
+              speed = 6;
+              bezier = "default";
+            }
+            {
+              leaf = "borderangle";
+              enabled = true;
+              speed = 5;
+              bezier = "default";
+            }
+            {
+              leaf = "fade";
+              enabled = true;
+              speed = 4;
+              bezier = "default";
+            }
+            {
+              leaf = "workspaces";
+              enabled = true;
+              speed = 3;
+              bezier = "default";
+            }
+          ];
+
+          # Touchpad gestures
+          gesture = [
+            {
+              fingers = 3;
+              direction = "horizontal";
+              action = "workspace";
+            }
+            {
+              fingers = 3;
+              direction = "up";
+              action = "fullscreen";
+            }
+            {
+              fingers = 3;
+              direction = "down";
+              action = "close";
+            }
+            {
+              fingers = 4;
+              direction = "horizontal";
+              action = "workspace";
+            }
+          ];
+
+          # Lifecycle hooks (autostart & reload)
+          on = [
+            {
+              _args = [
+                "hyprland.start"
+                (lua ''
+                  function()
+                    hl.exec_cmd("nm-applet")
+                    hl.exec_cmd("blueman-applet")
+                  end'')
+              ];
+            }
+            {
+              _args = [
+                "config.reloaded"
+                (lua ''
+                  function()
+                    hl.exec_cmd("systemctl --user restart hyprland-session.target")
+                    hl.exec_cmd("systemctl --user restart waybar")
+                  end'')
+              ];
+            }
+          ];
 
           # Key bindings
           bind = [
             # Window management
-            "$mod, Q, killactive"
-            "$mod, T, exec, $terminal"
-            "$mod, B, exec, $browser"
-            "$mod, C, exec, code"
-            "$mod, D, exec, rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"
-            "$mod SHIFT, P, exec, $HOME/.local/bin/powermenu powermenu-${theme.name}"
-            "$mod SHIFT, T, exec, $HOME/.local/bin/themeselector powermenu-${theme.name}"
-            "$mod SHIFT, W, exec, $HOME/.local/bin/wallpaper ${theme.name}"
-            "$mod, I, exec, $HOME/.local/bin/keybindings ${theme.name}"
-            "$mod, SPACE, exec, vicinae toggle"
-            "$mod, F, fullscreen"
-            "$mod SHIFT, SPACE, togglefloating"
-            ''$mod, P, exec, grim -g "$(slurp -d)" - | wl-copy''
+            (mkBind "${mod} + Q" "hl.dsp.window.close()")
+            (mkBind "${mod} + T" (mkExec terminal))
+            (mkBind "${mod} + B" (mkExec browser))
+            (mkBind "${mod} + C" (mkExec "code"))
+            (mkBind "${mod} + D"
+              (mkExec
+                "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"))
+            (mkBind "${mod} + SHIFT + P"
+              (mkExec "$HOME/.local/bin/powermenu powermenu-${theme.name}"))
+            (mkBind "${mod} + SHIFT + T"
+              (mkExec "$HOME/.local/bin/themeselector powermenu-${theme.name}"))
+            (mkBind "${mod} + SHIFT + W"
+              (mkExec "$HOME/.local/bin/wallpaper ${theme.name}"))
+            (mkBind "${mod} + I"
+              (mkExec "$HOME/.local/bin/keybindings ${theme.name}"))
+            (mkBind "${mod} + space" (mkExec "vicinae toggle"))
+            (mkBind "${mod} + F" "hl.dsp.window.fullscreen()")
+            (mkBind "${mod} + SHIFT + space"
+              ''hl.dsp.window.float({ action = "toggle" })'')
+            (mkBind "${mod} + P" (mkExec ''grim -g "$(slurp -d)" - | wl-copy''))
 
             # Focus movement (Vi keys)
-            "$mod, H, movefocus, l"
-            "$mod, L, movefocus, r"
-            "$mod, K, movefocus, u"
-            "$mod, J, movefocus, d"
+            (mkBind "${mod} + H" ''hl.dsp.focus({ direction = "left" })'')
+            (mkBind "${mod} + L" ''hl.dsp.focus({ direction = "right" })'')
+            (mkBind "${mod} + K" ''hl.dsp.focus({ direction = "up" })'')
+            (mkBind "${mod} + J" ''hl.dsp.focus({ direction = "down" })'')
 
             # Focus movement (Arrow keys)
-            "$mod, LEFT, movefocus, l"
-            "$mod, RIGHT, movefocus, r"
-            "$mod, UP, movefocus, u"
-            "$mod, DOWN, movefocus, d"
+            (mkBind "${mod} + left" ''hl.dsp.focus({ direction = "left" })'')
+            (mkBind "${mod} + right" ''hl.dsp.focus({ direction = "right" })'')
+            (mkBind "${mod} + up" ''hl.dsp.focus({ direction = "up" })'')
+            (mkBind "${mod} + down" ''hl.dsp.focus({ direction = "down" })'')
 
             # Move windows (Vi keys)
-            "$mod SHIFT, H, movewindow, l"
-            "$mod SHIFT, L, movewindow, r"
-            "$mod SHIFT, K, movewindow, u"
-            "$mod SHIFT, J, movewindow, d"
+            (mkBind "${mod} + SHIFT + H"
+              ''hl.dsp.window.move({ direction = "left" })'')
+            (mkBind "${mod} + SHIFT + L"
+              ''hl.dsp.window.move({ direction = "right" })'')
+            (mkBind "${mod} + SHIFT + K"
+              ''hl.dsp.window.move({ direction = "up" })'')
+            (mkBind "${mod} + SHIFT + J"
+              ''hl.dsp.window.move({ direction = "down" })'')
 
             # Move windows (Arrow keys)
-            "$mod SHIFT, LEFT, movewindow, l"
-            "$mod SHIFT, RIGHT, movewindow, r"
-            "$mod SHIFT, UP, movewindow, u"
-            "$mod SHIFT, DOWN, movewindow, d"
-
-            # Workspace switching
-            "$mod, 1, workspace, 1"
-            "$mod, 2, workspace, 2"
-            "$mod, 3, workspace, 3"
-            "$mod, 4, workspace, 4"
-            "$mod, 5, workspace, 5"
-            "$mod, 6, workspace, 6"
-            "$mod, 7, workspace, 7"
-            "$mod, 8, workspace, 8"
-            "$mod, 9, workspace, 9"
-            "$mod, 0, workspace, 10"
-
-            # Move to workspace
-            "$mod SHIFT, 1, movetoworkspace, 1"
-            "$mod SHIFT, 2, movetoworkspace, 2"
-            "$mod SHIFT, 3, movetoworkspace, 3"
-            "$mod SHIFT, 4, movetoworkspace, 4"
-            "$mod SHIFT, 5, movetoworkspace, 5"
-            "$mod SHIFT, 6, movetoworkspace, 6"
-            "$mod SHIFT, 7, movetoworkspace, 7"
-            "$mod SHIFT, 8, movetoworkspace, 8"
-            "$mod SHIFT, 9, movetoworkspace, 9"
-            "$mod SHIFT, 0, movetoworkspace, 10"
-
+            (mkBind "${mod} + SHIFT + left"
+              ''hl.dsp.window.move({ direction = "left" })'')
+            (mkBind "${mod} + SHIFT + right"
+              ''hl.dsp.window.move({ direction = "right" })'')
+            (mkBind "${mod} + SHIFT + up"
+              ''hl.dsp.window.move({ direction = "up" })'')
+            (mkBind "${mod} + SHIFT + down"
+              ''hl.dsp.window.move({ direction = "down" })'')
+          ] ++ workspaceBinds ++ [
             # Layout switching
-            "$mod, S, exec, hyprctl keyword general:layout master"
-            "$mod, W, togglegroup"
-            "$mod, E, exec, hyprctl keyword general:layout dwindle"
-            "$mod, A, exec, hyprctl keyword general:layout scrolling"
-            "$mod, M, exec, hyprctl keyword general:layout monocle"
+            (mkBind "${mod} + S"
+              ''function() hl.config({ general = { layout = "master" } }) end'')
+            (mkBind "${mod} + W" "hl.dsp.group.toggle()")
+            (mkBind "${mod} + E"
+              ''function() hl.config({ general = { layout = "dwindle" } }) end'')
+            (mkBind "${mod} + A"
+              ''function() hl.config({ general = { layout = "scrolling" } }) end'')
+            (mkBind "${mod} + M"
+              ''function() hl.config({ general = { layout = "monocle" } }) end'')
 
             # Scrolling layout controls
-            "$mod, period, layoutmsg, move +col"
-            "$mod, comma, layoutmsg, move -col"
-            "$mod SHIFT, period, layoutmsg, swapcol r"
-            "$mod SHIFT, comma, layoutmsg, swapcol l"
-            "$mod, equal, layoutmsg, colresize +0.1"
-            "$mod, minus, layoutmsg, colresize -0.1"
-            "$mod SHIFT, equal, layoutmsg, colresize +conf"
-            "$mod SHIFT, minus, layoutmsg, colresize -conf"
-            "$mod, Y, layoutmsg, fit active"
-            "$mod SHIFT, Y, layoutmsg, togglefit"
-            "$mod, O, layoutmsg, promote"
+            (mkBind "${mod} + period" ''hl.dsp.layout("move +col")'')
+            (mkBind "${mod} + comma" ''hl.dsp.layout("move -col")'')
+            (mkBind "${mod} + SHIFT + period" ''hl.dsp.layout("swapcol r")'')
+            (mkBind "${mod} + SHIFT + comma" ''hl.dsp.layout("swapcol l")'')
+            (mkBind "${mod} + equal" ''hl.dsp.layout("colresize +0.1")'')
+            (mkBind "${mod} + minus" ''hl.dsp.layout("colresize -0.1")'')
+            (mkBind "${mod} + SHIFT + equal"
+              ''hl.dsp.layout("colresize +conf")'')
+            (mkBind "${mod} + SHIFT + minus"
+              ''hl.dsp.layout("colresize -conf")'')
+            (mkBind "${mod} + Y" ''hl.dsp.layout("fit active")'')
+            (mkBind "${mod} + SHIFT + Y" ''hl.dsp.layout("togglefit")'')
+            (mkBind "${mod} + O" ''hl.dsp.layout("promote")'')
 
             # Monocle layout controls
-            "$mod, N, layoutmsg, cyclenext"
-            "$mod SHIFT, N, layoutmsg, cycleprev"
+            (mkBind "${mod} + N" ''hl.dsp.layout("cyclenext")'')
+            (mkBind "${mod} + SHIFT + N" ''hl.dsp.layout("cycleprev")'')
 
             # Togglegroup navigation
-            "$mod, TAB, changegroupactive, f"
-            "$mod SHIFT, TAB, changegroupactive, b"
+            (mkBind "${mod} + TAB" "hl.dsp.group.next()")
+            (mkBind "${mod} + SHIFT + TAB" "hl.dsp.group.prev()")
 
             # Configuration
-            "$mod SHIFT, C, exec, hyprctl reload"
-            "$mod SHIFT, E, exit"
+            (mkBind "${mod} + SHIFT + C" "hl.dsp.reload_config()")
+            (mkBind "${mod} + SHIFT + E" "hl.dsp.exit()")
 
             # Scratchpad
-            "$mod CTRL SHIFT, MINUS, movetoworkspace, special"
-            "$mod CTRL, MINUS, togglespecialworkspace"
+            (mkBind "${mod} + CTRL + SHIFT + minus"
+              ''hl.dsp.window.move({ workspace = "special" })'')
+            (mkBind "${mod} + CTRL + minus" "hl.dsp.workspace.toggle_special()")
 
             # Lock and display control
-            "CTRL $mod, L, exec, $lock"
-            "$mod CTRL, W, exec, hyprctl dispatch dpms on"
-            ''
-              $mod CTRL, M, exec, hyprctl keyword monitor "desc:LG Electronics 27GL850 006NTDVG0786,disable"''
-            ''
-              $mod CTRL SHIFT, M, exec, hyprctl keyword monitor "desc:LG Electronics 27GL850 006NTDVG0786,2560x1440@100,2560x0,1,transform,3"''
+            (mkBind "CTRL + ${mod} + L" (mkExec lock))
+            (mkBind "${mod} + CTRL + W" ''hl.dsp.dpms({ action = "on" })'')
+            (mkBind "${mod} + CTRL + M" ''
+              function()
+                hl.monitor({
+                  output = "desc:LG Electronics 27GL850 006NTDVG0786",
+                  disabled = true,
+                })
+              end'')
+            (mkBind "${mod} + CTRL + SHIFT + M" ''
+              function()
+                hl.monitor({
+                  output = "desc:LG Electronics 27GL850 006NTDVG0786",
+                  mode = "2560x1440@100",
+                  position = "2560x0",
+                  scale = 1,
+                  transform = 3,
+                })
+              end'')
 
             # Resize mode
-            "$mod, R, submap, resize"
+            (mkBind "${mod} + R" ''hl.dsp.submap("resize")'')
 
             # Horizontal scroll to move focus (direction-aware for scrolling layout)
-            ", mouse_right, layoutmsg, move +col"
-            ", mouse_left, layoutmsg, move -col"
+            (mkBind "mouse_right" ''hl.dsp.layout("move +col")'')
+            (mkBind "mouse_left" ''hl.dsp.layout("move -col")'')
+
+            # Function keys
+            (mkBindOpts "XF86AudioRaiseVolume"
+              (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+") {
+                locked = true;
+                repeating = true;
+              })
+            (mkBindOpts "XF86AudioLowerVolume"
+              (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-") {
+                locked = true;
+                repeating = true;
+              })
+            (mkBindOpts "XF86MonBrightnessUp" (mkExec "brightnessctl set +5%") {
+              locked = true;
+              repeating = true;
+            })
+            (mkBindOpts "XF86MonBrightnessDown" (mkExec "brightnessctl set 5%-")
+              {
+                locked = true;
+                repeating = true;
+              })
+
+            # Special keys
+            (mkBindOpts "XF86AudioMute"
+              (mkExec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") {
+                locked = true;
+              })
+            (mkBindOpts "XF86AudioMicMute"
+              (mkExec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") {
+                locked = true;
+              })
+
+            # Mouse bindings
+            (mkBindOpts "${mod} + mouse:272" "hl.dsp.window.drag()" {
+              mouse = true;
+            })
+            (mkBindOpts "${mod} + mouse:273" "hl.dsp.window.resize()" {
+              mouse = true;
+            })
           ];
 
-          # Function keys
-          bindel = [
-            ", XF86AudioRaiseVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+"
-            ", XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-"
-            ", XF86MonBrightnessUp, exec, brightnessctl set +5%"
-            ", XF86MonBrightnessDown, exec, brightnessctl set 5%-"
+          window_rule = [
+            {
+              name = "steam-idle-inhibit";
+              match.class = "^(steam)$";
+              idle_inhibit = "focus";
+            }
+            {
+              name = "steamwebhelper-idle-inhibit";
+              match.class = "^(steamwebhelper)$";
+              idle_inhibit = "focus";
+            }
+            {
+              name = "steam-big-picture-idle-inhibit";
+              match.title = "^(Steam Big Picture Mode)$";
+              idle_inhibit = "focus";
+            }
+            {
+              name = "gamescope-idle-inhibit";
+              match.class = "^(gamescope)$";
+              idle_inhibit = "focus";
+            }
+            ({
+              name = "steam-app";
+              match.class = "^(steam_app_.*)$";
+              idle_inhibit = "focus";
+              fullscreen = true;
+              workspace = "1";
+              immediate = true;
+            } // lib.optionalAttrs (primaryMonitor != null) {
+              monitor = toRef primaryMonitor;
+            })
           ];
-
-          # Special keys
-          bindl = [
-            ", XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
-            ", XF86AudioMicMute, exec, wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
-          ];
-
-          # Mouse bindings
-          bindm =
-            [ "$mod, mouse:272, movewindow" "$mod, mouse:273, resizewindow" ];
-
-          windowrule = [
-            "idle_inhibit focus, match:class ^(steam)$"
-            "idle_inhibit focus, match:class ^(steamwebhelper)$"
-            "idle_inhibit focus, match:class ^(steam_app_.*)$"
-            "idle_inhibit focus, match:title ^(Steam Big Picture Mode)$"
-            "idle_inhibit focus, match:class ^(gamescope)$"
-            "fullscreen on, match:class ^(steam_app_.*)$"
-            "workspace 1, match:class ^(steam_app_.*)$"
-            "immediate on, match:class ^(steam_app_.*)$"
-          ] ++ lib.optionals (primaryMonitor != null)
-            [ "monitor ${toRef primaryMonitor}, match:class ^(steam_app_.*)$" ];
-
-          # Misc settings
-          misc = {
-            force_default_wallpaper = 0;
-            disable_hyprland_logo = true;
-            enable_swallow = true;
-            swallow_regex = "^(ghostty|kitty|alacritty)$";
-            vrr = 1;
-          };
-
-          # Cursor settings for NVIDIA
-          cursor = { no_hardware_cursors = true; };
-
-          # XWayland settings
-          xwayland = { force_zero_scaling = true; };
         };
+
+        submaps.resize.settings.bind = [
+          (mkBindOpts "h"
+            "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "l"
+            "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "k"
+            "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "j"
+            "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "left"
+            "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "right"
+            "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "up"
+            "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
+              repeating = true;
+            })
+          (mkBindOpts "down"
+            "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
+              repeating = true;
+            })
+          (mkBind "escape" ''hl.dsp.submap("reset")'')
+          (mkBind "return" ''hl.dsp.submap("reset")'')
+        ];
       };
 
       vicinae = {
