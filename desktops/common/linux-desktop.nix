@@ -78,7 +78,6 @@ in {
     components = [ "secrets" ];
   };
   stylix.targets.qt.enable = false;
-  stylix.targets.wayprompt.enable = false;
 
   systemd.user.services.polkit-gnome-authentication-agent-1 = {
     Unit = {
