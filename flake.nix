@@ -83,6 +83,11 @@
       url = "github:alex-bartleynees/rag-ai";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs:
@@ -142,6 +147,12 @@
             services.t3 = {
               enable = true;
               enableLinger = true;
+            };
+
+            rex = {
+              enable = true;
+              enableLinger = true;
+              tailnetListener.enable = true;
             };
 
             services.wiki-agents = {

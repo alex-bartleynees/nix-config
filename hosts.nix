@@ -55,9 +55,9 @@ in {
     ];
     additionalUserProfiles = {
       alexbn.profiles =
-        [ "vscode" "rider-developer" "backend-developer" "reader" "db-tools" ];
+        [ "vscode" "backend-developer" "reader" "db-tools" ];
       alexbn-work.profiles =
-        [ "vscode" "rider-developer" "backend-developer" "work" ];
+        [ "vscode" "backend-developer" "work" ];
     };
   };
 
@@ -124,7 +124,7 @@ in {
       primary = true;
     }];
     additionalUserProfiles = {
-      alexbn.profiles = [ "vscode" "rider-developer" "reader" ];
+      alexbn.profiles = [ "vscode" "reader" ];
     };
     systemProfiles = [ "linux-laptop" ];
   };

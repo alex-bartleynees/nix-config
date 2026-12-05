@@ -36,6 +36,7 @@ in home-manager.lib.homeManagerConfiguration {
   modules = homeModules ++ [
     inputs.wiki-agents.homeManagerModules.default
     inputs.rag-ai.homeManagerModules.default
+    inputs.rex.homeManagerModules.default
   ] ++ [{
     fonts.fontconfig.enable = true;
 

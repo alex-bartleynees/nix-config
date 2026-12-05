@@ -56,6 +56,9 @@
       # Monitoring and telemetry
       monitoring.enable = false;
 
+      # Rex server
+      rex.enable = true;
+
       # Enable Wake-on-WLAN for WiFi (wlp7s0 / phy0)
       systemd.services.wowlan = {
         description = "Enable Wake on WLAN";
