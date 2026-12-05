@@ -107,7 +107,12 @@
         programs.zsh = lib.mkIf cfg.enableZsh {
           enable = true;
           shellAliases = commonAliases;
-          initContent = "[ -f ~/.p10k.zsh ] && source ~/.p10k.zsh";
+          initContent = ''
+            [ -f ~/.p10k.zsh ] && source ~/.p10k.zsh
+            if [ -n "${"\${REX_BIN_DIR:-}"}" ]; then
+              export PATH="$REX_BIN_DIR:$PATH"
+            fi
+          '';
           oh-my-zsh = {
             enable = true;
             plugins = [ "git" "tmux" ];
