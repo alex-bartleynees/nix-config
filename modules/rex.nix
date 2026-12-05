@@ -105,13 +105,7 @@
           rex.enable = lib.mkDefault true;
         })
         (lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
-          programs.ssh = lib.mkIf (!osRexEnabled) {
-            enable = lib.mkDefault true;
-            enableDefaultConfig = lib.mkDefault false;
-          };
-
-          programs.rex.sshGuard =
-            lib.mkIf osRexEnabled (lib.mkDefault config.programs.ssh.enable);
+          programs.rex.sshGuard = lib.mkDefault config.programs.ssh.enable;
 
           services.rex = {
             enable = true;
