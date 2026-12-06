@@ -4,10 +4,13 @@ let
 
   no-rgb = pkgs.writeScriptBin "no-rgb" ''
     #!/bin/sh
-    NUM_DEVICES=$(${pkgs.openrgb}/bin/openrgb --noautoconnect --list-devices | grep -E '^[0-9]+: ' | wc -l)
-    for i in $(seq 0 $(($NUM_DEVICES - 1))); do
-      ${pkgs.openrgb}/bin/openrgb --noautoconnect --device $i --mode static --color 000000
+    for _ in $(seq 1 30); do
+      if ${pkgs.openrgb}/bin/openrgb --client 127.0.0.1:6742 --list-devices >/dev/null 2>&1; then
+        exec ${pkgs.openrgb}/bin/openrgb --client 127.0.0.1:6742 --mode static --color 000000
+      fi
+      sleep 1
     done
+    exec ${pkgs.openrgb}/bin/openrgb --noautoconnect --mode static --color 000000
   '';
 in {
   options.rgb = {
@@ -56,9 +59,10 @@ in {
 
     systemd.services.no-rgb = lib.mkIf cfg.turnOffOnBoot {
       description = "Turn off all RGB lighting";
+      after = [ "openrgb.service" ];
       serviceConfig = {
         ExecStart = "${no-rgb}/bin/no-rgb";
-        Type = "oneshot";
+        Type = "simple";
       };
       wantedBy = [ "multi-user.target" ];
     };

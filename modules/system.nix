@@ -25,6 +25,10 @@
         implementation = "broker";
       };
 
+      services.journald.settings.Journal = {
+        SystemMaxUse = "500M";
+      };
+
       nix = {
         settings = {
           auto-optimise-store = true;

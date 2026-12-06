@@ -1,5 +1,7 @@
 {
-  nixosConfig = { ... }: { security.pam.services.hyprlock = { }; };
+  nixosConfig = { ... }: {
+    security.pam.services.hyprlock.enableGnomeKeyring = true;
+  };
 
   homeConfig = { config, pkgs, lib, ... }:
     let cfg = config.hypridle;

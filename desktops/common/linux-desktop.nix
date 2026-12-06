@@ -72,11 +72,6 @@ in {
 
   stylix.targets.vscode.enable = false;
   stylix.targets.waybar.enable = false;
-
-  services.gnome-keyring = {
-    enable = true;
-    components = [ "secrets" ];
-  };
   stylix.targets.qt.enable = false;
 
   systemd.user.services.polkit-gnome-authentication-agent-1 = {

@@ -1,5 +1,5 @@
 {
-  nixosConfig = { config, lib, users, ... }:
+  nixosConfig = { config, lib, pkgs, users, ... }:
     let
       cfg = config.rex;
       primaryUser = builtins.head cfg.users;
@@ -53,6 +53,19 @@
 
         networking.firewall.interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts =
           lib.optional cfg.tailnetListener.enable cfg.tailnetListener.port;
+
+        # tailscaled reports ready before tailscale0 has an assigned tailnet IP,
+        # so wait briefly for a tailnet address before starting rex-login-server.
+        systemd.services.rex-login-server = lib.mkIf cfg.tailnetListener.enable {
+          serviceConfig.ExecStartPre = pkgs.writeShellScript "rex-wait-for-tailnet" ''
+            for _ in $(seq 1 60); do
+              if ${pkgs.tailscale}/bin/tailscale ip -4 >/dev/null 2>&1; then
+                exit 0
+              fi
+              sleep 0.5
+            done
+          '';
+        };
       };
     };
 

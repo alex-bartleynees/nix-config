@@ -31,7 +31,7 @@ in lib.mkIf config.profiles.linux-desktop {
   programs.nm-applet = { enable = true; };
 
   # Services
-  services.dbus.packages = with pkgs; [ gnome-keyring xdg-desktop-portal ];
+  services.gnome.gnome-keyring.enable = true;
   services.blueman.enable = true;
   services.upower.enable = true;
   services.acpid.enable = true;
@@ -43,6 +43,10 @@ in lib.mkIf config.profiles.linux-desktop {
 
   # Security
   security.polkit.enable = true;
+  security.rtkit.enable = true;
+
+  # Groups referenced by user profiles and hardware udev rules
+  users.groups.plugdev = { };
 
   # Allow users in wheel group to switch specialisations without sudo
   security.sudo.extraRules = [{

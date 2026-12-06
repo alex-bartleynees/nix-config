@@ -59,6 +59,12 @@
       # Rex server
       rex.enable = true;
 
+      # Work around Realtek RTL8852CE (rtw89_8852ce) firmware ps-mode / ASPM hangs
+      boot.extraModprobeConfig = ''
+        options rtw89_core disable_ps_mode=y
+        options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y
+      '';
+
       # Enable Wake-on-WLAN for WiFi (wlp7s0 / phy0)
       systemd.services.wowlan = {
         description = "Enable Wake on WLAN";

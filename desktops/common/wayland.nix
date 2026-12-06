@@ -15,13 +15,8 @@
 
   # Common system packages for Wayland desktop environments (universal)
   environment.systemPackages = with pkgs; [
-    # Authentication and secrets
-    gnome-keyring
+    # Secrets CLI/library (gnome-keyring & portals are provided by their NixOS modules)
     libsecret
-
-    # Universal XDG portals for Wayland
-    xdg-desktop-portal
-    xdg-desktop-portal-gtk
 
     # System utilities
     udiskie
