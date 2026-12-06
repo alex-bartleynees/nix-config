@@ -1148,11 +1148,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795763597,
-        "narHash": "sha256-VEV9LTp1g6gLE62eT3PDbN1x2nZTPkIVY72Doj5auiE=",
+        "lastModified": 1796588414,
+        "narHash": "sha256-X8cbSajUETpc5fNEEPwyvoL87NyNt98A/d2sc/CpDMo=",
         "owner": "alex-bartleynees",
         "repo": "wiki-llm-agents",
-        "rev": "7287bf23e09ada001f48b4d31a2d7511e04b2fe9",
+        "rev": "c2aae6d6410a89c14aa9969fbef701b5238bc901",
         "type": "github"
       },
       "original": {
