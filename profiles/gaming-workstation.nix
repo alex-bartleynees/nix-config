@@ -11,13 +11,29 @@
       # Gaming configuration
       gaming = {
         enable = true;
-        streaming.enable = true;
-        streaming.gpu =
-          "amd"; # AMD iGPU drives monitors; NVENC can't import cross-GPU DMA-BUF
-        streaming.resolution =
-          "3840x2160@164.96"; # Resolution for game streaming
-        streaming.monitor = 1; # Monitor to use for game streaming
+        streaming = {
+          enable = true;
+          gpu = "amd";
+          adapter = "/dev/dri/by-path/pci-0000:11:00.0-render";
+          resolution = "2560x1440@120";
+          monitor = 0;
+          virtualDisplay = "DP-3";
+        };
       };
+
+      hardware.display = {
+        edid.packages = [
+          (pkgs.runCommand "tv-edid" { } ''
+            install -Dm444 ${../hardware/edid/tv.bin} $out/lib/firmware/edid/tv.bin
+          '')
+        ];
+        outputs."DP-3" = {
+          edid = "tv.bin";
+          mode = "e";
+        };
+      };
+
+      boot.initrd.extraFirmwarePaths = [ "edid/tv.bin" ];
 
       # Load amdgpu in initrd so Plymouth gets native KMS immediately
       # instead of waiting for DeviceTimeout to fall back to simpledrm.
@@ -154,9 +170,16 @@
   homeConfig = { osConfig, lib, pkgs, ... }:
     let monitors = osConfig.myConfig.monitors;
     in let
+      primaryMonitor = builtins.head (builtins.filter (m: m.primary) monitors);
+      virtualOutput = "DP-3";
       toKanshiOutput = m: {
         criteria = m.name;
         status = "enable";
+        adaptiveSync = m.vrr;
+      };
+      disableOutput = name: {
+        criteria = name;
+        status = "disable";
       };
     in lib.mkIf osConfig.profiles.gaming-workstation {
       services.kanshi = {
@@ -165,16 +188,40 @@
           {
             profile = {
               name = "coding";
-              outputs = map toKanshiOutput monitors;
+              outputs = (map toKanshiOutput monitors)
+                ++ [ (disableOutput virtualOutput) ];
+            };
+          }
+          {
+            profile = {
+              name = "coding-single";
+              outputs = [
+                (toKanshiOutput primaryMonitor)
+                (disableOutput virtualOutput)
+              ];
             };
           }
           {
             profile = {
               name = "gaming";
-              outputs = map (m:
-                toKanshiOutput m
-                // lib.optionalAttrs (!m.primary) { status = "disable"; })
-                monitors;
+              outputs = (map (m: disableOutput m.name) monitors) ++ [{
+                criteria = virtualOutput;
+                status = "enable";
+                adaptiveSync = false;
+              }];
+            };
+          }
+          {
+            profile = {
+              name = "gaming-single";
+              outputs = [
+                (disableOutput primaryMonitor.name)
+                {
+                  criteria = virtualOutput;
+                  status = "enable";
+                  adaptiveSync = false;
+                }
+              ];
             };
           }
         ];
