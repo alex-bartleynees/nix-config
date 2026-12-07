@@ -1,7 +1,23 @@
 { config, lib, pkgs, ... }:
-let cfg = config.silentBoot;
+let
+  cfg = config.silentBoot;
+  monitors = config.myConfig.monitors or [ ];
+  primaryMonitor = lib.findFirst (m: m.primary or false) null monitors;
+  defaultDeviceScale =
+    if primaryMonitor != null && (primaryMonitor.scale or 1.0) > 1.0 then
+      builtins.ceil primaryMonitor.scale
+    else
+      null;
 in {
-  options.silentBoot.enable = lib.mkEnableOption "Enable silent boot";
+  options.silentBoot = {
+    enable = lib.mkEnableOption "Enable silent boot";
+    deviceScale = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = defaultDeviceScale;
+      description =
+        "Integer HiDPI scale factor for Plymouth (DeviceScale in plymouthd.conf). Defaults to ceiling of the primary monitor's scale when > 1.";
+    };
+  };
   config = lib.mkIf cfg.enable {
     boot = {
       consoleLogLevel = 3;
@@ -17,6 +33,8 @@ in {
       plymouth.enable = true;
       plymouth.extraConfig = ''
         DeviceTimeout=2
+      '' + lib.optionalString (cfg.deviceScale != null) ''
+        DeviceScale=${toString cfg.deviceScale}
       '';
       plymouth.font =
         "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
