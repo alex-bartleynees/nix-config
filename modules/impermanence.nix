@@ -20,7 +20,8 @@ let
 
   # Function to check if a subvolume should never be reset
   isProtectedSubvolume = name:
-    name == "@nix" || name == "@snapshots" || lib.hasInfix ".snapshots" name;
+    name == "@nix" || name == "@snapshots" || name == "@old_roots"
+    || lib.hasInfix ".snapshots" name;
 
   getResetSubvolumes = let
     resetSubvols = lib.filterAttrs (name: subvol:
@@ -54,6 +55,13 @@ in {
       default = [ ]; # Empty list means reset all except protected subvolumes
       description =
         "List of subvolume names to reset. Empty list resets all except @nix, @snapshots, and any subvolume containing '.snapshots' (which should never be reset).";
+    };
+
+    keepOldRoots = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 2;
+      description =
+        "Number of read-only pre-reset snapshots to keep in @old_roots/<subvolume> (0 disables old root snapshots).";
     };
 
     subvolumes = lib.mkOption {
@@ -114,7 +122,7 @@ in {
           unitConfig.DefaultDependencies = "no";
           serviceConfig.Type = "oneshot";
           scriptArgs =
-            "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep}";
+            "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep} ${toString config.impermanence.keepOldRoots}";
           script = ''
                           #!/bin/bash
 
@@ -298,166 +306,225 @@ in {
                 btrfs property set -ts "$path" ro false
             }
 
-            extract_persistent_files() {
-                local subvolume_mount_point="$1"
-                local paths_to_keep="$2"
-                local source_subvolume="$3"
-                local fresh_snapshot="$4"
-                
-                # Fresh snapshot should already be created by caller
-                debug "Using fresh snapshot for extraction: $fresh_snapshot" >&2
-                
-                # Convert paths_to_keep string to array
-                local -a paths_array
-                IFS=' ' read -ra paths_array <<< "$paths_to_keep"
-                
-                # Copy only the persistent files/directories that belong to this subvolume
-                for path_to_keep in "''${paths_array[@]}"; do
-                    # Check if this path belongs to the current subvolume's mount point
-                    local path_belongs_to_subvol=false
-                    
-                    if [[ "$subvolume_mount_point" == "/" ]]; then
-                        # For root subvolume, only handle paths that don't belong to other subvolumes
-                        # Exclude /home paths which belong to @home subvolume
-                        if [[ "$path_to_keep" != "/home/"* ]]; then
-                            path_belongs_to_subvol=true
-                        fi
-                    elif [[ "$path_to_keep" == "$subvolume_mount_point/"* ]]; then
-                        # For non-root subvolumes, handle paths that start with the mount point
-                        path_belongs_to_subvol=true
+            snapshot_and_prune_old_roots() {
+                local subvolume="$1"
+                local subvolume_name="$2"
+                local keep_count="$3"
+
+                if [[ "$keep_count" -eq 0 ]]; then
+                    debug "Old root snapshots disabled (keep_count=0)"
+                    return 0
+                fi
+
+                local old_roots_dir="$MOUNT_POINT/@old_roots/$subvolume_name"
+                mkdir -p "$old_roots_dir"
+
+                local timestamp
+                timestamp=$(date '+%Y-%m-%d_%H-%M-%S')
+                local snap_path="$old_roots_dir/$timestamp"
+                local suffix=1
+                while [[ -e "$snap_path" ]]; do
+                    snap_path="$old_roots_dir/''${timestamp}_''${suffix}"
+                    suffix=$((suffix + 1))
+                done
+
+                log "Creating read-only pre-reset snapshot: $snap_path"
+                if ! btrfs subvolume snapshot -r "$subvolume" "$snap_path"; then
+                    warning "Failed to create pre-reset snapshot $snap_path; continuing without snapshot"
+                    return 0
+                fi
+
+                # Prune oldest snapshots beyond keep_count, ordered by Btrfs subvolume ID
+                # (strictly monotonic and immune to dual-boot RTC clock jumps).
+                local subvol_list
+                if subvol_list=$(btrfs subvolume list "$MOUNT_POINT" 2>/dev/null); then
+                    local -a old_snaps=()
+                    while IFS= read -r snap_rel; do
+                        [[ -z "$snap_rel" ]] && continue
+                        old_snaps+=("$snap_rel")
+                    done < <(
+                        echo "$subvol_list" \
+                            | awk -v prefix="@old_roots/''${subvolume_name}/" '
+                                {
+                                    path = ""
+                                    for (i = 9; i <= NF; i++) path = path (i > 9 ? " " : "") $i
+                                    if (index(path, prefix) == 1) print $2 "\t" path
+                                }' \
+                            | sort -n \
+                            | cut -f2-
+                    )
+
+                    local total="''${#old_snaps[@]}"
+                    if [[ "$total" -gt "$keep_count" ]]; then
+                        local to_delete=$((total - keep_count))
+                        log "Pruning $to_delete old root snapshot(s) (keeping newest $keep_count)"
+                        for ((i = 0; i < to_delete; i++)); do
+                            local victim="$MOUNT_POINT/''${old_snaps[$i]}"
+                            debug "Deleting old root snapshot: $victim"
+                            btrfs subvolume delete "$victim" --commit-after 2>/dev/null \
+                                || warning "Failed to delete old root snapshot: $victim"
+                        done
                     fi
-                    
-                    if [[ "$path_belongs_to_subvol" == true ]]; then
-                        local rel_path="''${path_to_keep#$subvolume_mount_point}"
-                        rel_path="''${rel_path#/}"
-                        local source_path="$source_subvolume/$rel_path"
-                        local target_path="$fresh_snapshot/$rel_path"
-                        
-                        if [[ -e "$source_path" ]]; then
-                            # Create parent directories with correct ownership
-                            local current_path="$fresh_snapshot"
-                            local remaining_path="$rel_path"
-                            
-                            # Build path piece by piece, setting ownership for each level
-                            while [[ "$remaining_path" == */* ]]; do
-                                local next_part="''${remaining_path%%/*}"
-                                current_path="$current_path/$next_part"
-                                remaining_path="''${remaining_path#*/}"
-                                
-                                if [[ ! -d "$current_path" ]]; then
-                                    mkdir "$current_path"
-                                    # Set ownership to match the corresponding source directory
-                                    local source_parent="$source_subvolume/''${current_path#$fresh_snapshot/}"
-                                    if [[ -d "$source_parent" ]]; then
-                                        local src_uid src_gid
-                                        src_uid=$(stat -c %u "$source_parent")
-                                        src_gid=$(stat -c %g "$source_parent")
-                                        chown "$src_uid:$src_gid" "$current_path"
-                                    fi
-                                fi
-                            done
-                            
-                            # Copy with all attributes preserved
-                            if [[ -d "$source_path" ]]; then
-                                # It's a directory - copy contents
-                                if cp -a --preserve=all --reflink=auto "$source_path/." "$target_path/" 2>/dev/null; then
-                                    debug "Copied directory: $source_path -> $target_path" >&2
-                                else
-                                    warning "Failed to copy directory: $source_path -> $target_path" >&2
-                                fi
-                            else
-                                # It's a file - copy the file itself
-                                if cp -a --preserve=all --reflink=auto "$source_path" "$target_path" 2>/dev/null; then
-                                    debug "Copied file: $source_path -> $target_path" >&2
-                                else
-                                    warning "Failed to copy file: $source_path -> $target_path" >&2
-                                fi
-                            fi
-                        else
-                            warning "Persistent path not found: $source_path" >&2
+                fi
+            }
+
+            ensure_parent_dirs() {
+                local src_root="$1"
+                local dest_root="$2"
+                local rel_path="$3"
+
+                local current_path="$dest_root"
+                local remaining_path="$rel_path"
+
+                while [[ "$remaining_path" == */* ]]; do
+                    local next_part="''${remaining_path%%/*}"
+                    current_path="$current_path/$next_part"
+                    remaining_path="''${remaining_path#*/}"
+
+                    if [[ ! -d "$current_path" ]]; then
+                        mkdir "$current_path"
+                        local src_parent="$src_root/''${current_path#$dest_root/}"
+                        if [[ -d "$src_parent" ]]; then
+                            local src_uid src_gid src_mode
+                            src_uid=$(stat -c %u "$src_parent")
+                            src_gid=$(stat -c %g "$src_parent")
+                            src_mode=$(stat -c %a "$src_parent")
+                            chown "$src_uid:$src_gid" "$current_path"
+                            chmod "$src_mode" "$current_path"
                         fi
                     fi
                 done
-                
-                echo "$fresh_snapshot"
+            }
+
+            path_belongs_to_subvolume() {
+                local subvolume_mount_point="$1"
+                local path_to_keep="$2"
+
+                if [[ "$subvolume_mount_point" == "/" ]]; then
+                    [[ "$path_to_keep" != "/home/"* ]]
+                else
+                    [[ "$path_to_keep" == "$subvolume_mount_point/"* ]]
+                fi
+            }
+
+            stage_persistent_files() {
+                local subvolume_mount_point="$1"
+                local paths_to_keep="$2"
+                local source_subvolume="$3"
+                local staging_dir="$4"
+
+                mkdir -p "$staging_dir"
+                debug "Staging persistent paths in same-subvolume directory: $staging_dir"
+
+                local -a paths_array
+                IFS=' ' read -ra paths_array <<< "$paths_to_keep"
+
+                for path_to_keep in "''${paths_array[@]}"; do
+                    if ! path_belongs_to_subvolume "$subvolume_mount_point" "$path_to_keep"; then
+                        continue
+                    fi
+
+                    local rel_path="''${path_to_keep#$subvolume_mount_point}"
+                    rel_path="''${rel_path#/}"
+                    local source_path="$source_subvolume/$rel_path"
+                    local target_path="$staging_dir/$rel_path"
+
+                    if [[ -e "$target_path" || -L "$target_path" ]]; then
+                        debug "Already staged (parent moved or prior interrupted run): $rel_path"
+                        continue
+                    fi
+
+                    if [[ -e "$source_path" || -L "$source_path" ]]; then
+                        ensure_parent_dirs "$source_subvolume" "$staging_dir" "$rel_path"
+                        if mv "$source_path" "$target_path"; then
+                            debug "Staged path: $source_path -> $target_path"
+                        else
+                            warning "Failed to stage path: $source_path -> $target_path"
+                        fi
+                    else
+                        debug "Persistent path not present yet: $source_path"
+                    fi
+                done
             }
 
             clear_subvolume_contents() {
                 local subvolume="$1"
-                local paths_to_keep="$2"
-                
+                local subvolume_name="$2"
+                local staging_basename="$3"
+
                 debug "Clearing contents of subvolume: $subvolume"
-                debug "Paths to preserve: $paths_to_keep"
-                
+
                 if [[ ! -d "$subvolume" ]]; then
                     warning "Subvolume directory does not exist: $subvolume"
                     return 1
                 fi
-                
-                local -a paths_array
-                IFS=' ' read -ra paths_array <<< "$paths_to_keep"
-                
-                # Critical directories/files to always preserve 
+
+                # Critical top-level directories/subvolumes to always preserve
                 local -a critical_paths=(
                     "nix"
                     ".snapshots"
                     "@snapshots"
                     "boot"
+                    "$staging_basename"
                 )
-                
+
                 debug "Critical paths to preserve: ''${critical_paths[*]}"
-                
-                # First handle systemd-created subvolumes in /var specifically
-                if [[ "$subvolume" == *"@var"* ]] || [[ "$subvolume" == */var ]] || [[ -d "$subvolume/var" ]]; then
-                    debug "Handling systemd subvolumes in var directory"
-                    local systemd_subvols=(
-                        "$subvolume/var/lib/portables"
-                        "$subvolume/var/lib/machines"
-                    )
-                    
-                    for systemd_subvol in "''${systemd_subvols[@]}"; do
-                        if [[ -e "$systemd_subvol" ]] && btrfs subvolume show "$systemd_subvol" >/dev/null 2>&1; then
-                            debug "Found systemd subvolume, deleting: $systemd_subvol"
-                            if ! btrfs subvolume delete "$systemd_subvol" --commit-after 2>/dev/null; then
-                                warning "Failed to delete systemd subvolume: $systemd_subvol"
-                                # Try to force delete if regular delete fails
-                                btrfs subvolume delete "$systemd_subvol" 2>/dev/null || warning "Force delete also failed for: $systemd_subvol"
-                            else
-                                debug "Successfully deleted systemd subvolume: $systemd_subvol"
-                            fi
+
+                # Delete all non-critical nested subvolumes inside $subvolume (deepest-first),
+                # including systemd-created @/var/tmp, @/var/lib/portables, @/var/lib/machines,
+                # @/srv, and any stray subvolumes such as @/home/.snapshots.
+                local subvol_list
+                if subvol_list=$(btrfs subvolume list -o "$subvolume" 2>/dev/null); then
+                    while IFS= read -r subvol_path; do
+                        [[ -z "$subvol_path" ]] && continue
+                        if [[ "$subvol_path" != "$subvolume_name/"* ]]; then
+                            continue
                         fi
-                    done
+
+                        local rel_subvol="''${subvol_path#$subvolume_name/}"
+                        local top_component="''${rel_subvol%%/*}"
+                        local is_critical=false
+                        for critical_path in "''${critical_paths[@]}"; do
+                            if [[ "$top_component" == "$critical_path" ]]; then
+                                is_critical=true
+                                break
+                            fi
+                        done
+
+                        if [[ "$is_critical" == true ]]; then
+                            debug "Preserving nested subvolume under critical path: $subvol_path"
+                            continue
+                        fi
+
+                        local full_subvol_path="$MOUNT_POINT/$subvol_path"
+                        debug "Deleting nested subvolume: $full_subvol_path"
+                        if ! btrfs subvolume delete "$full_subvol_path" --commit-after 2>/dev/null; then
+                            warning "Direct delete failed for nested subvolume $full_subvol_path, trying recursive deletion"
+                            btrfs_subvolume_delete_recursively "$full_subvol_path"
+                        fi
+                    done < <(echo "$subvol_list" | awk '{for(i=9;i<=NF;i++) printf "%s%s", $i, (i<NF?" ":""); print ""}' | sort -r)
                 fi
-                
-                # Remove all contents except critical paths
+
+                # Remove all remaining top-level contents except critical paths
                 find "$subvolume" -mindepth 1 -maxdepth 1 | while read -r item; do
                     local basename_item=$(basename "$item")
                     local should_preserve=false
-                    
-                    # Check if this item should be preserved
+
                     for critical_path in "''${critical_paths[@]}"; do
                         if [[ "$basename_item" == "$critical_path" ]]; then
                             should_preserve=true
                             break
                         fi
                     done
-                    
-                    # Check if this is a btrfs subvolume that needs special handling
-                    if [[ -d "$item" ]] && btrfs subvolume show "$item" >/dev/null 2>&1; then
-                        debug "Found btrfs subvolume during cleanup: $item"
-                        if [[ "$should_preserve" == true ]]; then
-                            debug "Preserving critical subvolume: $item"
-                        else
-                            debug "Deleting non-critical subvolume: $item"
-                            if ! btrfs subvolume delete "$item" --commit-after 2>/dev/null; then
-                                warning "Failed to delete subvolume $item, trying recursive deletion"
-                                btrfs_subvolume_delete_recursively "$item"
-                            else
-                                debug "Successfully deleted subvolume: $item"
-                            fi
-                        fi
-                    elif [[ "$should_preserve" == true ]]; then
+
+                    if [[ "$should_preserve" == true ]]; then
                         debug "Preserving critical path: $item"
+                    elif [[ -d "$item" ]] && btrfs subvolume show "$item" >/dev/null 2>&1; then
+                        debug "Deleting non-critical subvolume: $item"
+                        if ! btrfs subvolume delete "$item" --commit-after 2>/dev/null; then
+                            warning "Failed to delete subvolume $item, trying recursive deletion"
+                            btrfs_subvolume_delete_recursively "$item"
+                        fi
                     else
                         debug "Removing non-critical item: $item"
                         if [[ -d "$item" ]]; then
@@ -467,44 +534,55 @@ in {
                         fi
                     fi
                 done
-                
+
                 debug "Subvolume contents cleared successfully"
             }
 
-            copy_persistent_files() {
-                local persistent_subvol="$1"
-                local target_subvolume="$2"
+            restore_persistent_files() {
+                local subvolume_mount_point="$1"
+                local paths_to_keep="$2"
+                local staging_dir="$3"
+                local target_subvolume="$4"
 
-                debug "Apply persistent files to fresh"
-                debug "Source: $persistent_subvol"
-                debug "Target: $target_subvolume"
-                
-                # Check if persistent subvolume has any content
-                local file_count
-                file_count=$(find "$persistent_subvol" -type f 2>/dev/null | wc -l)
-                debug "Found $file_count files in persistent subvolume"
-                
-                if [[ $file_count -eq 0 ]]; then
-                    log "No persistent files to transfer, skipping"
-                    return 0
-                fi
-                
-                # Skip the complex send/receive and just use direct copy for now
-                log "Using direct file copy to transfer persistent files"
-                
-                if [[ -d "$persistent_subvol" && -d "$target_subvolume" ]]; then
-                    if cp -a --preserve=all --reflink=auto "$persistent_subvol/." "$target_subvolume/"; then
-                        log "Successfully copied persistent files"
-                    else
-                        error "Failed to copy persistent files"
-                        return 1
+                debug "Restoring staged persistent paths to: $target_subvolume"
+
+                local -a paths_array
+                IFS=' ' read -ra paths_array <<< "$paths_to_keep"
+
+                for path_to_keep in "''${paths_array[@]}"; do
+                    if ! path_belongs_to_subvolume "$subvolume_mount_point" "$path_to_keep"; then
+                        continue
                     fi
+
+                    local rel_path="''${path_to_keep#$subvolume_mount_point}"
+                    rel_path="''${rel_path#/}"
+                    local staged_path="$staging_dir/$rel_path"
+                    local dest_path="$target_subvolume/$rel_path"
+
+                    if [[ -e "$dest_path" || -L "$dest_path" ]]; then
+                        debug "Already restored: $rel_path"
+                        continue
+                    fi
+
+                    if [[ -e "$staged_path" || -L "$staged_path" ]]; then
+                        ensure_parent_dirs "$staging_dir" "$target_subvolume" "$rel_path"
+                        if mv "$staged_path" "$dest_path"; then
+                            debug "Restored path: $staged_path -> $dest_path"
+                        else
+                            error "Failed to restore path: $staged_path -> $dest_path"
+                            return 1
+                        fi
+                    fi
+                done
+
+                # Only remove the staging skeleton if no unexpected files remain inside
+                if [[ -n "$(find "$staging_dir" -mindepth 1 ! -type d -print -quit 2>/dev/null)" ]]; then
+                    warning "Unexpected files still remain in $staging_dir; leaving staging directory intact"
                 else
-                    error "Source or target directory does not exist"
-                    error "Source exists: $([[ -d "$persistent_subvol" ]] && echo "yes" || echo "no")"
-                    error "Target exists: $([[ -d "$target_subvolume" ]] && echo "yes" || echo "no")"
-                    return 1
+                    rm -rf "$staging_dir"
                 fi
+
+                log "Successfully restored persistent files"
             }
 
             mount_subvolumes() {
@@ -559,21 +637,23 @@ in {
             main() {
                 debug "Main function called with $# arguments"
                 
-                if [[ $# -ne 4 ]]; then
+                if [[ $# -ne 5 ]]; then
                     error "Invalid number of arguments: $#"
                     error "Arguments received: $*"
-                    abort "Usage: $0 <disk> <snapshots_subvolume> <subvol_pairs> <paths_to_keep>"
+                    abort "Usage: $0 <disk> <snapshots_subvolume> <subvol_pairs> <paths_to_keep> <keep_old_roots>"
                 fi
                 
                 local disk="$1"
                 local snapshots_subvolume_name="$2"
                 local subvolume_pairs_str="$3"
                 local paths_to_keep_str="$4"
+                local keep_old_roots="$5"
                 
                 debug "Disk: $disk"
                 debug "Snapshots subvolume: $snapshots_subvolume_name"
                 debug "Subvolume pairs string: $subvolume_pairs_str"
                 debug "Paths to keep string: $paths_to_keep_str"
+                debug "Keep old roots: $keep_old_roots"
                 
                 # Convert space-separated strings to arrays
                 local -a subvolume_pairs subvolume_names
@@ -604,35 +684,33 @@ in {
                     local subvolume_name="''${pair%%=*}"
                     local subvolume_mount_point="''${pair#*=}"
                     log "Processing subvolume: $subvolume_name"
-                    
+
                     local subvolume="$MOUNT_POINT/$subvolume_name"
-                    local snapshots_dir="$MOUNT_POINT/$snapshots_subvolume_name/$subvolume_name"
-                    
-                    local fresh_snapshot="$snapshots_dir/FRESH"
-                    
-                    mkdir -p "$snapshots_dir"
-                    
-                    # Create completely fresh empty subvolume first
-                    log "Creating fresh empty subvolume"
-                    btrfs_subvolume_delete_recursively "$fresh_snapshot"
-                    mkdir -p "$(dirname "$fresh_snapshot")"
-                    btrfs subvolume create "$fresh_snapshot"
-                    
-                    # Extract persistent files directly to the fresh subvolume
-                    log "Extracting persistent files directly to fresh subvolume"
-                    extract_persistent_files "$subvolume_mount_point" "$paths_to_keep" "$subvolume" "$fresh_snapshot"
-                    
-                    # Clear contents of current 
+                    local staging_basename=".impermanence-preserve"
+                    local staging_dir="$subvolume/$staging_basename"
+
+                    # Clean up any leftover FRESH subvolume from older versions of this script
+                    local legacy_fresh="$MOUNT_POINT/$snapshots_subvolume_name/$subvolume_name/FRESH"
+                    if [[ -e "$legacy_fresh" ]]; then
+                        btrfs_subvolume_delete_recursively "$legacy_fresh"
+                    fi
+
+                    # Snapshot the full pre-reset subvolume into @old_roots/<subvol>/<timestamp>
+                    # before modifying anything, and prune beyond keep_old_roots.
+                    snapshot_and_prune_old_roots "$subvolume" "$subvolume_name" "$keep_old_roots"
+
+                    # Move persistent paths into a same-subvolume staging directory (O(1) rename)
+                    log "Staging persistent paths within $subvolume_name"
+                    stage_persistent_files "$subvolume_mount_point" "$paths_to_keep" "$subvolume" "$staging_dir"
+
+                    # Clear non-critical contents and nested subvolumes (preserving staging_dir)
                     log "Clearing contents of subvolume while preserving structure"
-                    clear_subvolume_contents "$subvolume" "$paths_to_keep"
-                    
-                    # Copy fresh contents back
-                    log "Copying fresh contents to cleared subvolume"
-                    copy_persistent_files "$fresh_snapshot" "$subvolume"
-                    
-                    # Clean up the fresh snapshot 
-                    btrfs_subvolume_delete "$fresh_snapshot"
-                    
+                    clear_subvolume_contents "$subvolume" "$subvolume_name" "$staging_basename"
+
+                    # Move persistent paths back into place (O(1) rename)
+                    log "Restoring persistent paths to cleared subvolume"
+                    restore_persistent_files "$subvolume_mount_point" "$paths_to_keep" "$staging_dir" "$subvolume"
+
                     log "Completed processing $subvolume_name"
                 done
                 

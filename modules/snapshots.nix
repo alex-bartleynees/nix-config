@@ -48,7 +48,7 @@ in {
     };
 
     system.activationScripts.snapperSubvolumes = ''
-      if [ ! -d /home/.snapshots ]; then
+      if ${pkgs.util-linux}/bin/mountpoint -q /home && [ ! -d /home/.snapshots ]; then
         ${pkgs.btrfs-progs}/bin/btrfs subvolume create /home/.snapshots
         chmod 755 /home/.snapshots
         chown root:root /home/.snapshots
