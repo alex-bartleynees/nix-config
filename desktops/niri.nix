@@ -46,7 +46,8 @@
       enable = true;
       autoLogin = {
         enable = true;
-        command = "${pkgs.uwsm}/bin/uwsm start ${pkgs.niri}/bin/niri";
+        command =
+          "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- ${pkgs.niri}/bin/niri";
       };
     };
 

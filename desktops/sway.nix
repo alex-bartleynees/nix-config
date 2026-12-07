@@ -47,7 +47,8 @@
       enable = true;
       autoLogin = {
         enable = true;
-        command = "${pkgs.uwsm}/bin/uwsm start /run/current-system/sw/bin/sway";
+        command =
+          "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- /run/current-system/sw/bin/sway";
       };
     };
 

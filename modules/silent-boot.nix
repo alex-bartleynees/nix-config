@@ -20,5 +20,8 @@ in {
       plymouth.logo =
         "${pkgs.nixos-icons}/share/icons/hicolor/128x128/apps/nix-snowflake.png";
     };
+
+    # Suppress uwsm startup chatter on TTY1 (still logged to journald)
+    environment.sessionVariables.UWSM_SILENT_START = "1";
   };
 }
