@@ -4,7 +4,7 @@ let
   cfg = config.gaming;
 
   sunshineDisplayMode = pkgs.writers.writePython3Bin "sunshine-display-mode" {
-    flakeIgnore = [ "E501" ];
+    flakeIgnore = [ "E501" "W503" ];
   } ''
     import json
     import os
