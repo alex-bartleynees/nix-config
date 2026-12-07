@@ -33,6 +33,8 @@ in {
         enable = true;
         cageArgs = [ "-s" "-d" "-m" "last" ];
       };
+      # Skip Type=idle's 5s wait for unrelated boot jobs (only needed for TTY text greeters)
+      systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
     })
 
     (lib.mkIf (cfg.autoLogin.enable && (builtins.length users == 1)) {
