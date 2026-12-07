@@ -8,6 +8,9 @@ in lib.mkIf config.profiles.media-server {
   # Inherit linux-desktop profile
   profiles.linux-desktop = true;
 
+  boot.kernelPackages = lib.mkForce pkgs.linuxPackages;
+  boot.kernelParams = [ "libata.force=1:nolpm" ];
+
   environment.systemPackages = [ pkgs.wakeonlan ];
 
   services.roon-server = {
@@ -30,7 +33,7 @@ in lib.mkIf config.profiles.media-server {
   # RGB lighting support
   rgb = {
     enable = true;
-    motherboard = "amd";
+    motherboard = "intel";
     profile = "default";
     turnOffOnBoot = true;
   };
@@ -44,11 +47,6 @@ in lib.mkIf config.profiles.media-server {
   systemd.targets.suspend.enable = false;
   systemd.targets.hibernate.enable = false;
   systemd.targets."hybrid-sleep".enable = false;
-
-  services.displayManager.autoLogin = {
-    enable = true;
-    user = primaryUser;
-  };
 
   # Static IP configuration for media server
   networking = {
@@ -166,7 +164,7 @@ in lib.mkIf config.profiles.media-server {
       "/var/lib/docker/volumes"
     ];
     excludePatterns = [
-      "/home/*/homelab/jellyfin-docker/cache"
+      "/home/*/Documents/homelab/jellyfin-docker/cache"
       "**/.git"
       "**/cache/**"
       "**/tmp/**"

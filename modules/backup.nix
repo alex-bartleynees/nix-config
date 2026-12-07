@@ -342,6 +342,8 @@ in {
         User = cfg.user;
         Group = cfg.group;
         ExecStart = "${backupScript}/bin/restic-backup";
+        AmbientCapabilities = [ "CAP_DAC_READ_SEARCH" ];
+        CapabilityBoundingSet = [ "CAP_DAC_READ_SEARCH" ];
 
         # Security hardening
         PrivateTmp = true;
@@ -400,6 +402,8 @@ in {
         User = cfg.user;
         Group = cfg.group;
         ExecStart = "${backupScript}/bin/restic-backup";
+        AmbientCapabilities = [ "CAP_DAC_READ_SEARCH" ];
+        CapabilityBoundingSet = [ "CAP_DAC_READ_SEARCH" ];
       };
 
       # Same configuration as the regular backup
