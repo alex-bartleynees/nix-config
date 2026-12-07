@@ -15,6 +15,9 @@ in {
       ];
 
       plymouth.enable = true;
+      plymouth.extraConfig = ''
+        DeviceTimeout=2
+      '';
       plymouth.font =
         "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
       plymouth.logo =

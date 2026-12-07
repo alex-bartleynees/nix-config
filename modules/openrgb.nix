@@ -63,6 +63,9 @@ in {
       serviceConfig = {
         ExecStart = "${no-rgb}/bin/no-rgb";
         Type = "simple";
+        StateDirectory = "OpenRGB";
+        WorkingDirectory = "/var/lib/OpenRGB";
+        Environment = "HOME=/var/lib/OpenRGB";
       };
       wantedBy = [ "multi-user.target" ];
     };

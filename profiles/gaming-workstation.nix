@@ -19,6 +19,10 @@
         streaming.monitor = 1; # Monitor to use for game streaming
       };
 
+      # Load amdgpu in initrd so Plymouth gets native KMS immediately
+      # instead of waiting for DeviceTimeout to fall back to simpledrm.
+      boot.initrd.kernelModules = [ "amdgpu" ];
+
       # Nvidia GPU support with PRIME (AMD 9700X integrated + RTX 4070)
       nvidia = {
         enable = true;
