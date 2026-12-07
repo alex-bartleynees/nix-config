@@ -65,6 +65,24 @@
         options rtw89_pci disable_aspm_l1=y disable_aspm_l1ss=y
       '';
 
+      # Pin RTL8852CE firmware to 0.27.129.4 (from linux-firmware 20261019).
+      # 0.27.138.1 (linux-firmware 20261124) regresses WoWLAN resume ("failed to
+      # disable wow" / "xtal si not ready"), wedging the PCIe card across warm
+      # reboots until a cold power drain. Remove this pin once a newer firmware
+      # fixes WoWLAN resume.
+      hardware.firmware = [
+        (lib.hiPrio (pkgs.runCommand "rtw8852c-firmware-0.27.129.4" { } ''
+          mkdir -p $out/lib/firmware/rtw89
+          cp ${
+            pkgs.fetchurl {
+              url =
+                "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261019/rtw89/rtw8852c_fw-2.bin";
+              hash = "sha256-kW6H0UcLzlQAcS9T1BmuaKD0TYWGcMV+EY1PCx2JxbQ=";
+            }
+          } $out/lib/firmware/rtw89/rtw8852c_fw-2.bin
+        ''))
+      ];
+
       # Enable Wake-on-WLAN for WiFi (wlp7s0 / phy0)
       systemd.services.wowlan = {
         description = "Enable Wake on WLAN";
