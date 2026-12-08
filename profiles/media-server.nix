@@ -42,6 +42,11 @@ in lib.mkIf config.profiles.media-server {
 
   snapshots.enable = lib.mkForce false;
 
+  # Disable GNOME Keyring (autologin leaves it locked and prompts over Moonlight)
+  services.gnome.gnome-keyring.enable = lib.mkForce false;
+  security.pam.services.greetd.enableGnomeKeyring = lib.mkForce false;
+  security.pam.services.hyprlock.enableGnomeKeyring = lib.mkForce false;
+
   # Prevent the system from ever sleeping or suspending
   systemd.targets.sleep.enable = false;
   systemd.targets.suspend.enable = false;
@@ -214,6 +219,8 @@ in lib.mkIf config.profiles.media-server {
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
+        # Fix gamepad hotplug in UI on SDL3/sdl2-compat (moonlight-qt #2104)
+        Environment = [ "SDL_JOYSTICK_DISABLE_UDEV=1" ];
         ExecStart = "${pkgs.moonlight-qt}/bin/moonlight";
         Restart = "on-failure";
         RestartSec = 3;
