@@ -59,7 +59,6 @@ in nixpkgs.lib.nixosSystem {
     inputs.vscode-server.nixosModules.default
     inputs.rag-ai.nixosModules.default
     inputs.rex.nixosModules.default
-    inputs.polaris.nixosModules.default
     "${paths.lib}/custom-options.nix"
     "${paths.lib}/locale.nix"
     "${paths.users}/${username}.nix"

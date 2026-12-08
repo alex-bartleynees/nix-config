@@ -11,7 +11,7 @@ let
       refresh = builtins.fromJSON fpsPart;
     };
 in {
-  nixosConfig = { config, lib, pkgs, users, ... }:
+  nixosConfig = { config, inputs, lib, pkgs, users, ... }:
     let
       cfg = config.gaming;
       pCfg = cfg.streaming.polaris;
@@ -23,6 +23,8 @@ in {
         cudaSupport = pCfg.cudaSupport;
       };
     in {
+      imports = [ inputs.polaris.nixosModules.default ];
+
       options.gaming.streaming.polaris = {
         streamMode = lib.mkOption {
           type = lib.types.enum [ "gamescope_stream" "labwc" ];
@@ -69,7 +71,7 @@ in {
       };
     };
 
-  homeConfig = { osConfig, lib, pkgs, username, ... }:
+  homeConfig = { inputs, osConfig, lib, pkgs, username, ... }:
     let
       streaming = (osConfig.gaming or { }).streaming or { };
       pCfg = streaming.polaris or { };
@@ -81,15 +83,19 @@ in {
       polarisPkg = pkgs.polaris-stream.override {
         cudaSupport = pCfg.cudaSupport or false;
       };
-    in lib.mkIf enabled {
-      services.polaris = {
-        enable = true;
-        package = polarisPkg;
-        inherit (pCfg) streamMode preferVkDevice sdrContentNits;
-        inherit (res) width height refresh;
-        environment = {
-          PROTON_ENABLE_WAYLAND = "0";
-        } // (pCfg.environment or { });
+    in {
+      imports = [ inputs.polaris.homeModules.default ];
+
+      config = lib.mkIf enabled {
+        services.polaris = {
+          enable = true;
+          package = polarisPkg;
+          inherit (pCfg) streamMode preferVkDevice sdrContentNits;
+          inherit (res) width height refresh;
+          environment = {
+            PROTON_ENABLE_WAYLAND = "0";
+          } // (pCfg.environment or { });
+        };
       };
     };
 }
