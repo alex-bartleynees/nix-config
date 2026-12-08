@@ -41,6 +41,21 @@
       config = lib.mkIf cfg.enable (let
         waybarRepo = inputs.dotfiles;
 
+        hyprlandLayoutScript = pkgs.writeShellScript "waybar-hyprland-layout" ''
+          layout=$(${pkgs.hyprland}/bin/hyprctl activeworkspace -j 2>/dev/null | ${pkgs.jq}/bin/jq -r '.tiledLayout // empty')
+          if [ -z "$layout" ]; then
+            layout=$(${pkgs.hyprland}/bin/hyprctl getoption general:layout -j 2>/dev/null | ${pkgs.jq}/bin/jq -r '.str // empty')
+          fi
+          case "$layout" in
+            dwindle) echo "Dwindle" ;;
+            master) echo "Master" ;;
+            scrolling) echo "Scrolling" ;;
+            monocle) echo "Monocle" ;;
+            "") ;;
+            *) echo "$layout" ;;
+          esac
+        '';
+
         waybarConfig = if cfg.configSource == "dotfiles" then
           pkgs.runCommand "waybar-config" { buildInputs = [ pkgs.jq ]; } ''
             mkdir -p $out
@@ -49,6 +64,25 @@
             cd configs/waybar
 
             bash build.sh ${cfg.desktop} ${theme.name} $out
+            ${lib.optionalString (cfg.desktop == "hyprland") ''
+              jq --arg exec "${hyprlandLayoutScript}" '
+                ."modules-left" = (."modules-left" + ["custom/layout"])
+                | ."custom/layout" = {
+                    "exec": $exec,
+                    "interval": 5,
+                    "signal": 8,
+                    "tooltip": false
+                  }
+              ' "$out/config.json" > "$out/config.json.tmp"
+              mv "$out/config.json.tmp" "$out/config.json"
+              chmod +w "$out/style.css"
+              cat >> "$out/style.css" <<'EOF'
+
+              #custom-layout {
+                padding: 0 8px 0 0;
+              }
+              EOF
+            ''}
           ''
         else
           cfg.customConfigPath;
