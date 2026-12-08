@@ -9,7 +9,7 @@ let
     let vd = config.gaming.streaming.virtualDisplay or null;
     in if vd != null then vd else "";
 
-  regreetWrapper = pkgs.writeShellScriptBin "regreet" ''
+  regreetWrapper = (pkgs.writeShellScriptBin "regreet" ''
     primary=${lib.escapeShellArg primaryMonitor}
     virtual=${lib.escapeShellArg virtualDisplay}
 
@@ -47,7 +47,7 @@ let
     fi
 
     exec ${pkgs.regreet}/bin/regreet "$@"
-  '';
+  '').overrideAttrs { inherit (pkgs.regreet) version; };
 in {
   options.displayManager = {
     # Enable display manager setup
