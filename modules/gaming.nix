@@ -302,9 +302,12 @@ let
             mode_str = f"{target_w}x{target_h}@{target_fps:g}"
 
         if hdr_requested():
+            hypr_eval(
+                'hl.config({ render = { cm_auto_hdr = 0, cm_sdr_eotf = "gamma22force" } })'
+            )
             color_opts = (
                 'bitdepth = 10, cm = "hdr", '
-                'sdr_min_luminance = 0.005, sdr_max_luminance = 200'
+                'sdr_min_luminance = 0.005, sdr_max_luminance = 250'
             )
         else:
             color_opts = 'bitdepth = 8, cm = "srgb"'
