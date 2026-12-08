@@ -21,6 +21,7 @@ let
     inputs.microvm.nixosModules.host
     inputs.rag-ai.nixosModules.default
     inputs.rex.nixosModules.default
+    inputs.polaris.nixosModules.default
     {
       myConfig = { inherit theme desktop monitors systemProfiles; };
       networking.hostName = hostName;

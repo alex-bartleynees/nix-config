@@ -536,7 +536,13 @@ in {
 
     # Streaming options
     streaming = {
-      enable = lib.mkEnableOption "game streaming with Sunshine";
+      enable = lib.mkEnableOption "game streaming";
+
+      backend = lib.mkOption {
+        type = lib.types.enum [ "sunshine" "polaris" ];
+        default = "sunshine";
+        description = "Game streaming host backend (sunshine or polaris)";
+      };
 
       gpu = lib.mkOption {
         type = lib.types.enum [ "nvidia" "amd" "intel" ];
@@ -606,8 +612,8 @@ in {
       ];
     })
 
-    # Game streaming config
-    (lib.mkIf (cfg.enable && cfg.streaming.enable) {
+    # Game streaming config (Sunshine)
+    (lib.mkIf (cfg.enable && cfg.streaming.enable && cfg.streaming.backend == "sunshine") {
       services.sunshine = {
         enable = true;
         package = pkgs.sunshine.override {

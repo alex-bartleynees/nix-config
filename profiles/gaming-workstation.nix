@@ -13,11 +13,13 @@
         enable = true;
         streaming = {
           enable = true;
+          backend = "sunshine";
           gpu = "amd";
           adapter = "/dev/dri/by-path/pci-0000:11:00.0-render";
           resolution = "2560x1440@120";
           monitor = 0;
           virtualDisplay = "DP-3";
+          polaris.preferVkDevice = "10de:2783";
         };
       };
 

@@ -697,6 +697,28 @@
         "type": "github"
       }
     },
+    "polaris": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796345767,
+        "narHash": "sha256-vpo6r47U4WdQ1TXprxaftHQ66Z0MIXR+qtHitv9qqZ0=",
+        "ref": "refs/heads/master",
+        "rev": "7fc6a3024774d3742d559072283952a527539cd8",
+        "revCount": 2906,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/papi-ux/polaris"
+      },
+      "original": {
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/papi-ux/polaris"
+      }
+    },
     "pyproject-build-systems": {
       "inputs": {
         "nixpkgs": [
@@ -802,6 +824,7 @@
         "nixos-hardware": "nixos-hardware",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_5",
+        "polaris": "polaris",
         "rag-ai": "rag-ai",
         "rex": "rex",
         "sops-nix": "sops-nix",

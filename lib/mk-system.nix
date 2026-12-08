@@ -16,7 +16,7 @@
     pkgs = import nixpkgs {
       inherit system;
       config = allowUnfreeConfig;
-      overlays = [ (import "${self}/overlays") ];
+      overlays = [ (import "${self}/overlays") inputs.polaris.overlays.default ];
     };
 
     # Hardware configuration
