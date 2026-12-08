@@ -71,14 +71,15 @@ in {
 
   homeConfig = { osConfig, lib, pkgs, username, ... }:
     let
-      cfg = osConfig.gaming;
-      pCfg = cfg.streaming.polaris;
-      enabled = cfg.enable && cfg.streaming.enable
-        && cfg.streaming.backend == "polaris"
-        && builtins.elem username osConfig.services.polaris.users;
-      res = parseRes cfg.streaming.resolution;
+      streaming = (osConfig.gaming or { }).streaming or { };
+      pCfg = streaming.polaris or { };
+      enabled = ((osConfig.gaming or { }).enable or false)
+        && (streaming.enable or false)
+        && ((streaming.backend or "sunshine") == "polaris")
+        && builtins.elem username ((osConfig.services.polaris or { }).users or [ ]);
+      res = parseRes (streaming.resolution or "2560x1440@120");
       polarisPkg = pkgs.polaris-stream.override {
-        cudaSupport = pCfg.cudaSupport;
+        cudaSupport = pCfg.cudaSupport or false;
       };
     in lib.mkIf enabled {
       services.polaris = {
@@ -88,7 +89,7 @@ in {
         inherit (res) width height refresh;
         environment = {
           PROTON_ENABLE_WAYLAND = "0";
-        } // pCfg.environment;
+        } // (pCfg.environment or { });
       };
     };
 }
