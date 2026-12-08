@@ -87,7 +87,7 @@
         disabled = true;
       };
 
-      generatedWorkspaces = if monitors == [ ] || primaryMonitor == null then
+      generatedWorkspaces = (if monitors == [ ] || primaryMonitor == null then
         [ ]
       else
         let
@@ -115,7 +115,12 @@
             in {
               workspace = toString ws;
               monitor = primaryRef;
-            } // lib.optionalAttrs (ws == 1) { default = true; }) 10;
+            } // lib.optionalAttrs (ws == 1) { default = true; }) 10)
+        ++ lib.optional (virtualDisplay != null) {
+          workspace = "name:gaming";
+          monitor = virtualDisplay;
+          default = true;
+        };
 
       lua = lib.generators.mkLuaInline;
       mod = "ALT";
@@ -534,22 +539,20 @@
               name = "steam-big-picture-idle-inhibit";
               match.title = "^(Steam Big Picture Mode)$";
               idle_inhibit = "focus";
+              fullscreen = true;
             }
             {
               name = "gamescope-idle-inhibit";
               match.class = "^(gamescope)$";
               idle_inhibit = "focus";
             }
-            ({
+            {
               name = "steam-app";
               match.class = "^(steam_app_.*)$";
               idle_inhibit = "focus";
               fullscreen = true;
-              workspace = "1";
               immediate = true;
-            } // lib.optionalAttrs (primaryMonitor != null) {
-              monitor = toRef primaryMonitor;
-            })
+            }
           ];
         };
 

@@ -302,21 +302,43 @@ let
             mode_str = f"{target_w}x{target_h}@{target_fps:g}"
 
         if hdr_requested():
-            color_opts = 'bitdepth = 10, cm = "hdr"'
+            color_opts = (
+                'bitdepth = 10, cm = "hdr", '
+                'sdr_min_luminance = 0.005, sdr_max_luminance = 200'
+            )
         else:
             color_opts = 'bitdepth = 8, cm = "srgb"'
 
         hypr_eval(
-            f'hl.monitor({{ output = "{name}", mode = "{mode_str}", '
-            f'position = "0x0", scale = 1, vrr = 0, {color_opts} }})'
+            f'hl.monitor({{ output = "{name}", disabled = false, '
+            f'mode = "{mode_str}", position = "auto", scale = 1, '
+            f'vrr = 0, {color_opts} }})'
         )
 
         if VIRTUAL_OUTPUT and name == VIRTUAL_OUTPUT:
-            for other in monitors:
-                if other["name"] != name and not other.get("disabled"):
-                    hypr_eval(
-                        f'hl.monitor({{ output = "{other["name"]}", disabled = true }})'
-                    )
+            check = run(HYPRCTL, "monitors", "-j")
+            active_names = (
+                {m["name"] for m in json.loads(check.stdout)}
+                if check.returncode == 0 and check.stdout.strip()
+                else set()
+            )
+            if name in active_names:
+                for other in monitors:
+                    if other["name"] != name and not other.get("disabled"):
+                        hypr_eval(
+                            f'hl.monitor({{ output = "{other["name"]}", disabled = true }})'
+                        )
+                hypr_eval('hl.dispatch(hl.dsp.focus({ workspace = "name:gaming" }))')
+                hypr_eval(
+                    'hl.dispatch(hl.dsp.window.move({ '
+                    'workspace = "name:gaming", '
+                    'window = "title:^(Steam Big Picture Mode)$" }))'
+                )
+                hypr_eval(
+                    'hl.dispatch(hl.dsp.window.move({ '
+                    'workspace = "name:gaming", '
+                    'window = "class:^(steam_app_.*)$" }))'
+                )
 
 
     def hypr_stop():
