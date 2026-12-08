@@ -131,6 +131,12 @@
       mkBind = keys: action: { _args = [ keys (lua action) ]; };
       mkBindOpts = keys: action: opts: { _args = [ keys (lua action) opts ]; };
       mkExec = cmd: "hl.dsp.exec_cmd(${lib.generators.toLua { } cmd})";
+      mkLayoutBind = keys: layout:
+        mkBind keys ''
+          function()
+            hl.config({ general = { layout = "${layout}" } })
+            hl.exec_cmd("${pkgs.procps}/bin/pkill -RTMIN+8 waybar")
+          end'';
 
       workspaceBinds = lib.concatMap (i:
         let key = toString (if i == 10 then 0 else i);
@@ -269,55 +275,103 @@
             xwayland = { force_zero_scaling = true; };
           };
 
-          # Animation curves
-          curve = [{
-            _args = [
-              "myBezier"
-              {
-                type = "bezier";
-                points = [ [ 0.05 0.9 ] [ 0.1 1.05 ] ];
-              }
-            ];
-          }];
+          # Animation curves (ported from MangoWC)
+          curve = [
+            {
+              _args = [
+                "mangoSmooth"
+                {
+                  type = "bezier";
+                  points = [ [ 0.46 1.0 ] [ 0.29 1.0 ] ];
+                }
+              ];
+            }
+            {
+              _args = [
+                "mangoClose"
+                {
+                  type = "bezier";
+                  points = [ [ 0.08 0.92 ] [ 0.0 1.0 ] ];
+                }
+              ];
+            }
+            {
+              _args = [
+                "linear"
+                {
+                  type = "bezier";
+                  points = [ [ 0.0 0.0 ] [ 1.0 1.0 ] ];
+                }
+              ];
+            }
+          ];
 
-          # Animations
+          # Animations (ported from MangoWC)
           animation = [
             {
-              leaf = "windows";
+              leaf = "windowsIn";
               enabled = true;
-              speed = 4;
-              bezier = "myBezier";
+              speed = 1.5;
+              bezier = "mangoSmooth";
+              style = "popin 30%";
             }
             {
               leaf = "windowsOut";
               enabled = true;
-              speed = 4;
-              bezier = "default";
-              style = "popin 80%";
+              speed = 2.5;
+              bezier = "mangoClose";
+              style = "slide";
+            }
+            {
+              leaf = "windowsMove";
+              enabled = true;
+              speed = 2.0;
+              bezier = "mangoSmooth";
+            }
+            {
+              leaf = "fadeIn";
+              enabled = true;
+              speed = 1.5;
+              bezier = "mangoSmooth";
+            }
+            {
+              leaf = "fadeOut";
+              enabled = true;
+              speed = 2.5;
+              bezier = "linear";
+            }
+            {
+              leaf = "layersIn";
+              enabled = true;
+              speed = 1.5;
+              bezier = "mangoSmooth";
+              style = "fade";
+            }
+            {
+              leaf = "layersOut";
+              enabled = true;
+              speed = 2.0;
+              bezier = "mangoClose";
+              style = "fade";
             }
             {
               leaf = "border";
               enabled = true;
-              speed = 6;
-              bezier = "default";
+              speed = 2.0;
+              bezier = "mangoSmooth";
             }
             {
               leaf = "borderangle";
               enabled = true;
-              speed = 5;
-              bezier = "default";
-            }
-            {
-              leaf = "fade";
-              enabled = true;
-              speed = 4;
-              bezier = "default";
+              speed = 2.0;
+              bezier = "mangoSmooth";
             }
             {
               leaf = "workspaces";
               enabled = true;
-              speed = 3;
-              bezier = "default";
+              speed = 1.5;
+              bezier = "mangoSmooth";
+              style = "slide";
             }
           ];
 
@@ -414,15 +468,25 @@
               ''hl.dsp.window.move({ direction = "down" })'')
           ] ++ workspaceBinds ++ [
             # Layout switching
-            (mkBind "${mod} + S"
-              ''function() hl.config({ general = { layout = "master" } }) end'')
+            (mkBind "${mod} + R" ''
+              function()
+                local layouts = { "dwindle", "master", "scrolling", "monocle" }
+                local cur = hl.get_config("general.layout")
+                local next_layout = layouts[1]
+                for i, l in ipairs(layouts) do
+                  if l == cur then
+                    next_layout = layouts[(i % #layouts) + 1]
+                    break
+                  end
+                end
+                hl.config({ general = { layout = next_layout } })
+                hl.exec_cmd("${pkgs.procps}/bin/pkill -RTMIN+8 waybar")
+              end'')
+            (mkLayoutBind "${mod} + S" "master")
             (mkBind "${mod} + W" "hl.dsp.group.toggle()")
-            (mkBind "${mod} + E"
-              ''function() hl.config({ general = { layout = "dwindle" } }) end'')
-            (mkBind "${mod} + A"
-              ''function() hl.config({ general = { layout = "scrolling" } }) end'')
-            (mkBind "${mod} + M"
-              ''function() hl.config({ general = { layout = "monocle" } }) end'')
+            (mkLayoutBind "${mod} + E" "dwindle")
+            (mkLayoutBind "${mod} + A" "scrolling")
+            (mkLayoutBind "${mod} + M" "monocle")
 
             # Scrolling layout controls
             (mkBind "${mod} + period" ''hl.dsp.layout("move +col")'')
@@ -478,7 +542,7 @@
               end'')
 
             # Resize mode
-            (mkBind "${mod} + R" ''hl.dsp.submap("resize")'')
+            (mkBind "${mod} + SHIFT + R" ''hl.dsp.submap("resize")'')
 
             # Horizontal scroll to move focus (direction-aware for scrolling layout)
             (mkBind "mouse_right" ''hl.dsp.layout("move +col")'')
