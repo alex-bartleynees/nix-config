@@ -494,6 +494,38 @@ let
     do = "${sunshineDisplayMode}/bin/sunshine-display-mode start";
     undo = "${sunshineDisplayMode}/bin/sunshine-display-mode stop";
   }];
+
+  mkFifoRunner = { name, service, fifo, payload }:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [ pkgs.coreutils pkgs.systemd ];
+      text = ''
+        uid="$(id --user)"
+        export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$uid}"
+        export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+        systemctl --user is-active --quiet ${service} || systemctl --user start ${service}
+        fifo="$XDG_RUNTIME_DIR/${fifo}"
+        for _ in {1..30}; do
+          [ -p "$fifo" ] && break
+          sleep 0.1
+        done
+        printf '%s\n' "${payload}" > "$fifo"
+      '';
+    };
+
+  steamRunUrl = mkFifoRunner {
+    name = "steam-run-url";
+    service = "steam-run-url-service.service";
+    fifo = "steam-run-url.fifo";
+    payload = "$1";
+  };
+
+  heroicRun = mkFifoRunner {
+    name = "heroic-run";
+    service = "heroic-run-service.service";
+    fifo = "heroic-run.fifo";
+    payload = "launch";
+  };
 in {
   options.gaming = {
     # Enable gaming setup
@@ -557,6 +589,11 @@ in {
         enableRenice = true;
       };
 
+      environment.sessionVariables = {
+        PROTON_ENABLE_WAYLAND = "1";
+        PROTON_ENABLE_HDR = "1";
+      };
+
       environment.systemPackages = [
         pkgs.heroic
         pkgs.gamescope
@@ -588,7 +625,7 @@ in {
           lan_encryption_mode = 0;
           hevc_mode = 0;
         } // lib.optionalAttrs (cfg.streaming.gpu == "amd") {
-          vaapi_strict_rc_buffer = "enabled";
+          vaapi_strict_rc_buffer = "disabled";
         };
         applications = {
           env = {
@@ -631,24 +668,8 @@ in {
       security.wrappers.sunshine.capabilities =
         lib.mkForce "cap_sys_admin,cap_sys_nice+p";
 
-      systemd.user.services.sunshine.path = [
-        (pkgs.writeShellApplication {
-          name = "steam-run-url";
-          text = ''
-            echo "$1" > "/run/user/$(id --user)/steam-run-url.fifo"
-          '';
-          runtimeInputs = [ pkgs.coreutils ];
-        })
-        (pkgs.writeShellApplication {
-          name = "heroic-run";
-          text = ''
-            echo "launch" > "/run/user/$(id --user)/heroic-run.fifo"
-          '';
-          runtimeInputs = [ pkgs.coreutils ];
-        })
-      ];
+      systemd.user.services.sunshine.path = [ steamRunUrl heroicRun ];
 
-      #Steam launch service (bypasses Sunshine security wrapper issues)
       systemd.user.services.steam-run-url-service = {
         enable = true;
         description = "Listen and starts steam games by id";
@@ -656,7 +677,15 @@ in {
         partOf = [ "graphical-session.target" ];
         wants = [ "graphical-session.target" ];
         after = [ "graphical-session.target" ];
-        serviceConfig.Restart = "on-failure";
+        environment = {
+          PROTON_ENABLE_WAYLAND = "1";
+          PROTON_ENABLE_HDR = "1";
+        };
+        serviceConfig = {
+          Restart = "always";
+          RestartSec = 1;
+          KillMode = "process";
+        };
         script = toString
           (pkgs.writers.writePython3 "steam-run-url-service" { } ''
             import os
@@ -664,20 +693,19 @@ in {
             import subprocess
 
             pipe_path = Path(f'/run/user/{os.getuid()}/steam-run-url.fifo')
-            try:
-                pipe_path.parent.mkdir(parents=True, exist_ok=True)
+            pipe_path.parent.mkdir(parents=True, exist_ok=True)
+            if not pipe_path.is_fifo():
                 pipe_path.unlink(missing_ok=True)
                 os.mkfifo(pipe_path, 0o600)
-                while True:
-                    with pipe_path.open(encoding='utf-8') as pipe:
-                        subprocess.Popen(['steam', pipe.read().strip()])
-            finally:
-                pipe_path.unlink(missing_ok=True)
+            while True:
+                with pipe_path.open(encoding='utf-8') as pipe:
+                    url = pipe.read().strip()
+                    if url:
+                        subprocess.Popen(['steam', url])
           '');
-        path = [ pkgs.steam ];
+        path = [ config.programs.steam.package ];
       };
 
-      #Heroic launch service (bypasses Sunshine security wrapper issues)
       systemd.user.services.heroic-run-service = {
         enable = true;
         description = "Listen and starts heroic launcher";
@@ -685,44 +713,34 @@ in {
         partOf = [ "graphical-session.target" ];
         wants = [ "graphical-session.target" ];
         after = [ "graphical-session.target" ];
-        serviceConfig.Restart = "on-failure";
+        environment = {
+          PROTON_ENABLE_WAYLAND = "1";
+          PROTON_ENABLE_HDR = "1";
+        };
+        serviceConfig = {
+          Restart = "always";
+          RestartSec = 1;
+          KillMode = "process";
+        };
         script = toString (pkgs.writers.writePython3 "heroic-run-service" { } ''
           import os
           from pathlib import Path
           import subprocess
 
           pipe_path = Path(f'/run/user/{os.getuid()}/heroic-run.fifo')
-          try:
-              pipe_path.parent.mkdir(parents=True, exist_ok=True)
+          pipe_path.parent.mkdir(parents=True, exist_ok=True)
+          if not pipe_path.is_fifo():
               pipe_path.unlink(missing_ok=True)
               os.mkfifo(pipe_path, 0o600)
-              while True:
-                  with pipe_path.open(encoding='utf-8') as pipe:
-                      pipe.read().strip()
+          while True:
+              with pipe_path.open(encoding='utf-8') as pipe:
+                  if pipe.read().strip():
                       subprocess.Popen(['heroic'])
-          finally:
-              pipe_path.unlink(missing_ok=True)
         '');
         path = [ pkgs.heroic ];
       };
 
-      # Helper scripts to easily launch Steam and Heroic
-      environment.systemPackages = [
-        (pkgs.writeShellApplication {
-          name = "steam-run-url";
-          text = ''
-            echo "$1" > "/run/user/$(id --user)/steam-run-url.fifo"
-          '';
-          runtimeInputs = [ pkgs.coreutils ];
-        })
-        (pkgs.writeShellApplication {
-          name = "heroic-run";
-          text = ''
-            echo "launch" > "/run/user/$(id --user)/heroic-run.fifo"
-          '';
-          runtimeInputs = [ pkgs.coreutils ];
-        })
-      ];
+      environment.systemPackages = [ steamRunUrl heroicRun ];
     })
 
     # Moonlight config

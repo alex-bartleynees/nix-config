@@ -604,6 +604,7 @@
               match.title = "^(Steam Big Picture Mode)$";
               idle_inhibit = "focus";
               fullscreen = true;
+              workspace = "name:gaming";
             }
             {
               name = "gamescope-idle-inhibit";
