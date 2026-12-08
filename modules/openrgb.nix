@@ -2,16 +2,29 @@
 let
   cfg = config.rgb;
 
-  no-rgb = pkgs.writeScriptBin "no-rgb" ''
-    #!/bin/sh
-    for _ in $(seq 1 30); do
-      if ${pkgs.openrgb}/bin/openrgb --client 127.0.0.1:6742 --list-devices >/dev/null 2>&1; then
-        exec ${pkgs.openrgb}/bin/openrgb --client 127.0.0.1:6742 --mode static --color 000000
-      fi
-      sleep 1
-    done
-    exec ${pkgs.openrgb}/bin/openrgb --noautoconnect --mode static --color 000000
-  '';
+  no-rgb = pkgs.writeShellApplication {
+    name = "no-rgb";
+    runtimeInputs = [ pkgs.openrgb pkgs.coreutils pkgs.gnugrep ];
+    text = ''
+      prev=0
+      for _ in {1..30}; do
+        count=$(openrgb --client 127.0.0.1:6742 --list-devices 2>/dev/null | grep -cE '^[0-9]+:' || true)
+        if [ "$count" -gt 0 ] && [ "$count" -eq "$prev" ]; then
+          exec openrgb --client 127.0.0.1:6742 --mode static --color 000000
+        fi
+        prev="$count"
+        sleep 1
+      done
+      exec openrgb --noautoconnect --mode static --color 000000
+    '';
+  };
+
+  sleepTargets = [
+    "suspend.target"
+    "hibernate.target"
+    "hybrid-sleep.target"
+    "suspend-then-hibernate.target"
+  ];
 in {
   options.rgb = {
     enable = lib.mkEnableOption "OpenRGB support";
@@ -60,14 +73,33 @@ in {
     systemd.services.no-rgb = lib.mkIf cfg.turnOffOnBoot {
       description = "Turn off all RGB lighting";
       after = [ "openrgb.service" ];
+      wants = [ "openrgb.service" ];
       serviceConfig = {
         ExecStart = "${no-rgb}/bin/no-rgb";
-        Type = "simple";
+        Type = "oneshot";
         StateDirectory = "OpenRGB";
         WorkingDirectory = "/var/lib/OpenRGB";
         Environment = "HOME=/var/lib/OpenRGB";
       };
       wantedBy = [ "multi-user.target" ];
+    };
+
+    # USB HID handles go stale across suspend; restart openrgb before re-applying no-rgb
+    systemd.services.no-rgb-resume = lib.mkIf cfg.turnOffOnBoot {
+      description = "Restart OpenRGB and turn off RGB after suspend";
+      after = sleepTargets;
+      wantedBy = sleepTargets;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = pkgs.writeShellScript "no-rgb-resume" ''
+          ${pkgs.coreutils}/bin/sleep 2
+          ${pkgs.systemd}/bin/systemctl restart openrgb.service
+          exec ${no-rgb}/bin/no-rgb
+        '';
+        StateDirectory = "OpenRGB";
+        WorkingDirectory = "/var/lib/OpenRGB";
+        Environment = "HOME=/var/lib/OpenRGB";
+      };
     };
   };
 }
