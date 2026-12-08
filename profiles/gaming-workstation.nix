@@ -183,7 +183,11 @@
       };
     in lib.mkIf osConfig.profiles.gaming-workstation {
       services.kanshi = {
-        enable = true;
+        enable = builtins.elem osConfig.myConfig.desktop [
+          "mangowc"
+          "sway"
+          "river"
+        ];
         settings = [
           {
             profile = {

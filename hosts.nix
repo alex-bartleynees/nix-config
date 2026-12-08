@@ -8,8 +8,8 @@ in {
     desktop = "mangowc";
     themeName = "gruvbox";
     enableThemeSpecialisations = false;
-    enableDesktopSpecialisations = false;
-    desktopSpecialisations = [ "hyprland" ];
+    enableDesktopSpecialisations = true;
+    desktopSpecialisations = [ "hyprland" "kde" ];
     systemProfiles = [ "gaming-workstation" ];
     hostName = "desktop";
     users = users;

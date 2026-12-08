@@ -3,17 +3,30 @@
 let
   cfg = config.gaming;
 
+  desktopName = config.myConfig.desktop or "";
+  hyprctlBin =
+    if desktopName == "hyprland" then "${pkgs.hyprland}/bin/hyprctl" else "";
+  kscreenDoctorBin = if desktopName == "kde" then
+    "${pkgs.kdePackages.libkscreen}/bin/kscreen-doctor"
+  else
+    "";
+
   sunshineDisplayMode = pkgs.writers.writePython3Bin "sunshine-display-mode" {
     flakeIgnore = [ "E501" "W503" ];
   } ''
     import json
     import os
     from pathlib import Path
+    import re
+    import shutil
     import subprocess
     import sys
 
+    DESKTOP = "${desktopName}"
     KANSHICTL = "${pkgs.kanshi}/bin/kanshictl"
     WLR_RANDR = "${pkgs.wlr-randr}/bin/wlr-randr"
+    HYPRCTL = "${hyprctlBin}" or (shutil.which("hyprctl") or "")
+    KSCREEN_DOCTOR = "${kscreenDoctorBin}" or (shutil.which("kscreen-doctor") or "")
     VIRTUAL_OUTPUT = "${if cfg.streaming.virtualDisplay != null then cfg.streaming.virtualDisplay else ""}"
     STATE_FILE = Path(
         os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
@@ -31,25 +44,45 @@ let
                 return
 
 
+    def ensure_dbus_env():
+        if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+            return
+        bus = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "bus"
+        if bus.is_socket():
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+
+
+    def ensure_hyprland_env():
+        ensure_wayland_env()
+        runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        cur = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        if cur and (runtime / "hypr" / cur / ".socket.sock").exists():
+            return
+        hypr_dir = runtime / "hypr"
+        if not hypr_dir.is_dir():
+            return
+        candidates = [
+            p for p in hypr_dir.iterdir()
+            if p.is_dir() and (p / ".socket.sock").exists()
+        ]
+        if candidates:
+            newest = max(candidates, key=lambda p: p.stat().st_mtime)
+            os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = newest.name
+
+
+    def detect_backend():
+        xdg = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+        if "hyprland" in xdg or DESKTOP == "hyprland":
+            return "hyprland"
+        if "kde" in xdg or os.environ.get("KDE_FULL_SESSION") or DESKTOP == "kde":
+            return "kde"
+        if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            return "hyprland"
+        return "wlroots"
+
+
     def run(*cmd):
         return subprocess.run(cmd, check=False, capture_output=True, text=True)
-
-
-    def switch_kanshi(*profiles):
-        for prof in profiles:
-            if run(KANSHICTL, "switch", prof).returncode == 0:
-                return True
-        return False
-
-
-    def get_outputs():
-        res = run(WLR_RANDR, "--json")
-        if res.returncode != 0 or not res.stdout.strip():
-            return []
-        data = json.loads(res.stdout)
-        if isinstance(data, list):
-            return data
-        return [{"name": k, **v} for k, v in data.items()]
 
 
     def mode_hz(mode):
@@ -62,6 +95,24 @@ let
             return "enabled" if val else "disabled"
         enabled = str(val).lower() in ("enabled", "true", "on", "1")
         return "enabled" if enabled else "disabled"
+
+
+    def hdr_requested():
+        return os.environ.get("SUNSHINE_CLIENT_HDR", "").lower() in ("true", "1", "yes")
+
+
+    def parse_default_res(spec):
+        res_part, _, fps_part = spec.partition("@")
+        w, _, h = res_part.partition("x")
+        return int(w or 2560), int(h or 1440), float(fps_part or 120)
+
+
+    def client_target():
+        def_w, def_h, def_fps = parse_default_res("${cfg.streaming.resolution}")
+        target_w = int(os.environ.get("SUNSHINE_CLIENT_WIDTH") or def_w)
+        target_h = int(os.environ.get("SUNSHINE_CLIENT_HEIGHT") or def_h)
+        target_fps = float(os.environ.get("SUNSHINE_CLIENT_FPS") or def_fps)
+        return target_w, target_h, target_fps
 
 
     def pick_mode(modes, target_w, target_h, target_fps, cur_w, cur_h):
@@ -95,13 +146,27 @@ let
         return None
 
 
-    def parse_default_res(spec):
-        res_part, _, fps_part = spec.partition("@")
-        w, _, h = res_part.partition("x")
-        return int(w or 2560), int(h or 1440), float(fps_part or 120)
+    # --- wlroots (MangoWC / Sway / River) ---
 
 
-    def save_state(outputs):
+    def switch_kanshi(*profiles):
+        for prof in profiles:
+            if run(KANSHICTL, "switch", prof).returncode == 0:
+                return True
+        return False
+
+
+    def wlr_get_outputs():
+        res = run(WLR_RANDR, "--json")
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        data = json.loads(res.stdout)
+        if isinstance(data, list):
+            return data
+        return [{"name": k, **v} for k, v in data.items()]
+
+
+    def wlr_save_state(outputs):
         if STATE_FILE.exists():
             return
         saved = []
@@ -123,13 +188,13 @@ let
             STATE_FILE.write_text(json.dumps(saved))
 
 
-    def start():
+    def wlr_start():
         ensure_wayland_env()
-        before = get_outputs()
-        save_state(before)
+        before = wlr_get_outputs()
+        wlr_save_state(before)
 
         switch_kanshi("gaming", "gaming-single")
-        outputs = get_outputs()
+        outputs = wlr_get_outputs()
 
         out = None
         if VIRTUAL_OUTPUT:
@@ -146,10 +211,7 @@ let
         cur_w = cur["width"] if cur else 0
         cur_h = cur["height"] if cur else 0
 
-        def_w, def_h, def_fps = parse_default_res("${cfg.streaming.resolution}")
-        target_w = int(os.environ.get("SUNSHINE_CLIENT_WIDTH") or def_w)
-        target_h = int(os.environ.get("SUNSHINE_CLIENT_HEIGHT") or def_h)
-        target_fps = float(os.environ.get("SUNSHINE_CLIENT_FPS") or def_fps)
+        target_w, target_h, target_fps = client_target()
 
         cmd = [WLR_RANDR, "--output", name, "--on", "--adaptive-sync", "disabled"]
         chosen = pick_mode(modes, target_w, target_h, target_fps, cur_w, cur_h)
@@ -167,7 +229,7 @@ let
         run(*cmd)
 
 
-    def stop():
+    def wlr_stop():
         ensure_wayland_env()
         switch_kanshi("coding", "coding-single")
         if STATE_FILE.exists():
@@ -189,10 +251,221 @@ let
             STATE_FILE.unlink(missing_ok=True)
 
 
-    if len(sys.argv) > 1 and sys.argv[1] == "stop":
-        stop()
+    # --- Hyprland ---
+
+
+    def hypr_parse_modes(raw_modes):
+        parsed = []
+        for s in raw_modes or []:
+            m = re.match(r"^(\d+)x(\d+)@([0-9.]+)", s)
+            if m:
+                parsed.append({
+                    "width": int(m.group(1)),
+                    "height": int(m.group(2)),
+                    "refresh": float(m.group(3)),
+                })
+        return parsed
+
+
+    def hypr_eval(lua_code):
+        return run(HYPRCTL, "eval", lua_code)
+
+
+    def hypr_start():
+        if not HYPRCTL:
+            return
+        ensure_hyprland_env()
+        res = run(HYPRCTL, "monitors", "all", "-j")
+        if res.returncode != 0 or not res.stdout.strip():
+            return
+        monitors = json.loads(res.stdout)
+
+        out = None
+        if VIRTUAL_OUTPUT:
+            out = next((m for m in monitors if m["name"] == VIRTUAL_OUTPUT), None)
+        if not out:
+            active = [m for m in monitors if not m.get("disabled")]
+            out = active[0] if active else None
+        if not out:
+            return
+
+        name = out["name"]
+        modes = hypr_parse_modes(out.get("availableModes", []))
+        cur_w = int(out.get("width") or 0)
+        cur_h = int(out.get("height") or 0)
+        target_w, target_h, target_fps = client_target()
+
+        chosen = pick_mode(modes, target_w, target_h, target_fps, cur_w, cur_h)
+        if chosen:
+            mode_str = f"{chosen['width']}x{chosen['height']}@{chosen['refresh']:.2f}"
+        else:
+            mode_str = f"{target_w}x{target_h}@{target_fps:g}"
+
+        if hdr_requested():
+            color_opts = 'bitdepth = 10, cm = "hdr"'
+        else:
+            color_opts = 'bitdepth = 8, cm = "srgb"'
+
+        hypr_eval(
+            f'hl.monitor({{ output = "{name}", mode = "{mode_str}", '
+            f'position = "0x0", scale = 1, vrr = 0, {color_opts} }})'
+        )
+
+        if VIRTUAL_OUTPUT and name == VIRTUAL_OUTPUT:
+            for other in monitors:
+                if other["name"] != name and not other.get("disabled"):
+                    hypr_eval(
+                        f'hl.monitor({{ output = "{other["name"]}", disabled = true }})'
+                    )
+
+
+    def hypr_stop():
+        if not HYPRCTL:
+            return
+        ensure_hyprland_env()
+        run(HYPRCTL, "reload")
+        if VIRTUAL_OUTPUT:
+            hypr_eval(f'hl.monitor({{ output = "{VIRTUAL_OUTPUT}", disabled = true }})')
+        STATE_FILE.unlink(missing_ok=True)
+
+
+    # --- KDE Plasma 6 (kscreen-doctor) ---
+
+
+    KDE_ROTATION = {1: "none", 2: "left", 4: "inverted", 8: "right"}
+    KDE_VRR = {0: "never", 1: "always", 2: "automatic"}
+
+
+    def kde_get_outputs():
+        res = run(KSCREEN_DOCTOR, "-j")
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        data = json.loads(res.stdout)
+        return data.get("outputs", [])
+
+
+    def kde_save_state(outputs):
+        if STATE_FILE.exists():
+            return
+        saved = []
+        for o in outputs:
+            if not o.get("enabled"):
+                continue
+            pos = o.get("pos") or {}
+            saved.append({
+                "name": o["name"],
+                "mode_id": o.get("currentModeId"),
+                "x": int(pos.get("x", 0)),
+                "y": int(pos.get("y", 0)),
+                "scale": o.get("scale", 1.0),
+                "rotation": o.get("rotation", 1),
+                "vrrPolicy": o.get("vrrPolicy", 2),
+                "hdr": bool(o.get("hdr", False)),
+                "wcg": bool(o.get("wcg", False)),
+            })
+        if saved:
+            STATE_FILE.write_text(json.dumps(saved))
+
+
+    def kde_start():
+        if not KSCREEN_DOCTOR:
+            return
+        ensure_wayland_env()
+        ensure_dbus_env()
+        outputs = kde_get_outputs()
+        kde_save_state(outputs)
+
+        out = None
+        if VIRTUAL_OUTPUT:
+            out = next(
+                (o for o in outputs if o["name"] == VIRTUAL_OUTPUT and o.get("connected")),
+                None,
+            )
+        if not out:
+            enabled = [o for o in outputs if o.get("enabled")]
+            out = enabled[0] if enabled else None
+        if not out:
+            return
+
+        name = out["name"]
+        modes = [
+            {
+                "id": m["id"],
+                "width": m["size"]["width"],
+                "height": m["size"]["height"],
+                "refresh": float(m["refreshRate"]),
+            }
+            for m in out.get("modes", [])
+            if m.get("size")
+        ]
+        cur = next((m for m in modes if m["id"] == out.get("currentModeId")), None)
+        cur_w = cur["width"] if cur else 0
+        cur_h = cur["height"] if cur else 0
+
+        target_w, target_h, target_fps = client_target()
+        chosen = pick_mode(modes, target_w, target_h, target_fps, cur_w, cur_h)
+
+        args = [
+            f"output.{name}.enable",
+            f"output.{name}.position.0,0",
+            f"output.{name}.scale.1",
+            f"output.{name}.vrrpolicy.never",
+        ]
+        if chosen:
+            args.append(f"output.{name}.mode.{chosen['id']}")
+        if hdr_requested():
+            args += [f"output.{name}.hdr.enable", f"output.{name}.wcg.enable"]
+        else:
+            args.append(f"output.{name}.hdr.disable")
+
+        if VIRTUAL_OUTPUT and name == VIRTUAL_OUTPUT:
+            for other in outputs:
+                if other["name"] != name and other.get("enabled"):
+                    args.append(f"output.{other['name']}.disable")
+
+        run(KSCREEN_DOCTOR, *args)
+
+
+    def kde_stop():
+        if not KSCREEN_DOCTOR:
+            return
+        ensure_wayland_env()
+        ensure_dbus_env()
+        if not STATE_FILE.exists():
+            return
+        saved = json.loads(STATE_FILE.read_text())
+        args = []
+        saved_names = set()
+        for s in saved:
+            name = s["name"]
+            saved_names.add(name)
+            args.append(f"output.{name}.enable")
+            if s.get("mode_id"):
+                args.append(f"output.{name}.mode.{s['mode_id']}")
+            args += [
+                f"output.{name}.position.{s['x']},{s['y']}",
+                f"output.{name}.scale.{s['scale']}",
+                f"output.{name}.rotation.{KDE_ROTATION.get(s.get('rotation', 1), 'none')}",
+                f"output.{name}.vrrpolicy.{KDE_VRR.get(s.get('vrrPolicy', 2), 'automatic')}",
+                f"output.{name}.hdr.{'enable' if s.get('hdr') else 'disable'}",
+                f"output.{name}.wcg.{'enable' if s.get('wcg') else 'disable'}",
+            ]
+        if VIRTUAL_OUTPUT and VIRTUAL_OUTPUT not in saved_names:
+            args.append(f"output.{VIRTUAL_OUTPUT}.disable")
+        if args:
+            run(KSCREEN_DOCTOR, *args)
+        STATE_FILE.unlink(missing_ok=True)
+
+
+    backend = detect_backend()
+    action = sys.argv[1] if len(sys.argv) > 1 else "start"
+
+    if backend == "hyprland":
+        hypr_stop() if action == "stop" else hypr_start()
+    elif backend == "kde":
+        kde_stop() if action == "stop" else kde_start()
     else:
-        start()
+        wlr_stop() if action == "stop" else wlr_start()
   '';
 
   streamingPrepCmd = [{
@@ -456,11 +729,6 @@ in {
           }
         ];
       };
-    })
-
-    (lib.mkIf (cfg.enable || cfg.moonlight.enable) {
-      # Common gaming settings
-      hardware.xpadneo.enable = true;
     })
   ];
 }

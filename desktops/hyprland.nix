@@ -65,19 +65,27 @@
         // lib.optionalAttrs (m.transform != 0) {
           transform = (360 - m.transform) / 90;
         } // lib.optionalAttrs m.hdr {
-          cm = "hdr";
+          bitdepth = 10;
+          cm = "auto";
+          sdr_min_luminance = 0.005;
+          sdr_max_luminance = 200;
           sdrbrightness = m.sdrBrightness;
           sdrsaturation = m.sdrSaturation;
         };
 
-      generatedMonitors = if monitors != [ ] then
+      virtualDisplay = osConfig.gaming.streaming.virtualDisplay or null;
+
+      generatedMonitors = (if monitors != [ ] then
         map toMonitorSpec monitors
       else [{
         output = "";
         mode = "preferred";
         position = "auto";
         scale = 1;
-      }];
+      }]) ++ lib.optional (virtualDisplay != null) {
+        output = virtualDisplay;
+        disabled = true;
+      };
 
       generatedWorkspaces = if monitors == [ ] || primaryMonitor == null then
         [ ]

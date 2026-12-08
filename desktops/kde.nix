@@ -1,10 +1,10 @@
 {
   nixosConfig = { pkgs, ... }: {
-    services.xserver = {
+    services.displayManager.sddm = {
       enable = true;
-      displayManager.sddm.enable = true;
-      desktopManager.plasma6.enable = true;
+      wayland.enable = true;
     };
+    services.desktopManager.plasma6.enable = true;
 
     services.upower.enable = true;
     services.accounts-daemon.enable = true;
@@ -18,12 +18,8 @@
 
     system.nixos.tags = [ "kde" ];
 
-    # XDG Portal configuration
-    xdg.portal = {
-      enable = true;
-      wlr.enable = true;
-      extraPortals = with pkgs; [ kdePackages.xdg-desktop-portal-kde ];
-    };
+    # XDG Portal configuration (Plasma 6 enables xdg-desktop-portal-kde)
+    xdg.portal.enable = true;
 
     services.pipewire = {
       enable = true;
