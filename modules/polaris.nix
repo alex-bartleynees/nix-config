@@ -96,6 +96,10 @@ in {
             PROTON_ENABLE_WAYLAND = "0";
           } // (pCfg.environment or { });
         };
+
+        # Upstream polaris homeModule adds unwrapped pkgs.steam, shadowing NixOS's wrapped Steam (extraCompatPackages)
+        home.packages = lib.optional ((osConfig.programs.steam or { }).enable or false)
+          (lib.hiPrio osConfig.programs.steam.package);
       };
     };
 }

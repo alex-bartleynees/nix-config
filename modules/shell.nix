@@ -85,13 +85,13 @@
           z = "zellij attach --create";
           git-whoami = "git config user.email";
           rebuild-desktop =
-            "sudo nixos-rebuild switch --flake ~/.config/nix-config#desktop";
+            "nixos-rebuild switch --sudo --flake ~/.config/nix-config#desktop";
           rebuild-thinkpad =
-            "sudo nixos-rebuild switch --flake ~/.config/nix-config#thinkpad";
+            "nixos-rebuild switch --sudo --flake ~/.config/nix-config#thinkpad";
           rebuild-wsl =
-            "sudo nixos-rebuild switch --flake ~/.config/nix-config#wsl";
+            "nixos-rebuild switch --sudo --flake ~/.config/nix-config#wsl";
           rebuild-media =
-            "sudo nixos-rebuild switch --flake ~/.config/nix-config#media";
+            "nixos-rebuild switch --sudo --flake ~/.config/nix-config#media";
         } // (lib.optionalAttrs (myUsers.${username}.git ? userEmail) {
           git-work =
             "git config user.email '${myUsers.${username}.git.workEmail}'";

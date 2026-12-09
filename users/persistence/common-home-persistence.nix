@@ -16,6 +16,7 @@
 
     # Shell and terminal tools
     "/home/${username}/.zsh_history"
+    "/home/${username}/.cache/nix"
 
     # Cosmic config
     "/home/${username}/.config/cosmic"
@@ -33,6 +34,7 @@
 
     # Gaming
     "/home/${username}/.config/OpenRGB"
+    "/home/${username}/.config/polaris"
     "/home/${username}/.config/sunshine"
     "/home/${username}/.local/share/Steam"
     "/home/${username}/.steam"
