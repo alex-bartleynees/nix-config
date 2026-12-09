@@ -147,6 +147,7 @@
         })
         (lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
           programs.rex.sshGuard = lib.mkDefault config.programs.ssh.enable;
+          programs.rex.config = lib.mkDefault ./rex-init.lua;
 
           services.rex = {
             enable = true;
