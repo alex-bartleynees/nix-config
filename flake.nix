@@ -68,6 +68,11 @@
       # Do not follow nixpkgs: noctalia must keep its locked nixpkgs to hit noctalia.cachix.org
     };
 
+    noctalia-plugins = {
+      url = "github:noctalia-dev/official-plugins";
+      flake = false;
+    };
+
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";

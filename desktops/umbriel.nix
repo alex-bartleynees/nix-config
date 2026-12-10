@@ -107,6 +107,83 @@
             enabled = true;
             lock_before_suspend = true;
           };
+          idle = {
+            behavior_order = [ "lock" "screen-off" "lock-and-suspend" ];
+            behavior = {
+              lock = {
+                enabled = true;
+                timeout = 300;
+                action = "lock";
+              };
+              screen-off = {
+                enabled = true;
+                timeout = 600;
+                action = "screen_off";
+              };
+              lock-and-suspend = {
+                enabled = true;
+                timeout = 1800;
+                action = "lock_and_suspend";
+              };
+            };
+          };
+          plugins = {
+            enabled = [ "noctalia/umbriel-companion" ];
+            source = [{
+              name = "official";
+              kind = "path";
+              location = "${inputs.noctalia-plugins}";
+              enabled = true;
+            }];
+          };
+          widget = {
+            umbriel-layout = {
+              type = "noctalia/umbriel-companion:bar";
+              show_layout_name = true;
+            };
+            cpu = {
+              type = "sysmon";
+              stat = "cpu_usage";
+              show_value = true;
+              visualization = "none";
+            };
+            ram = {
+              type = "sysmon";
+              stat = "ram_pct";
+              show_value = true;
+              visualization = "none";
+            };
+            disk = {
+              type = "sysmon";
+              stat = "disk_used_pct";
+              path = "/";
+              show_value = true;
+              visualization = "none";
+            };
+          };
+          bar.default = {
+            start = [ "launcher" "wallpaper" "workspaces" "umbriel-layout" ];
+            center = [ "clock" ];
+            end = [
+              "media"
+              "group:sysmon"
+              "tray"
+              "notifications"
+              "clipboard"
+              "network"
+              "bluetooth"
+              "volume"
+              "brightness"
+              "battery"
+              "control-center"
+              "session"
+            ];
+            capsule_group = [{
+              id = "sysmon";
+              enabled = true;
+              members = [ "cpu" "ram" "disk" ];
+            }];
+          };
         };
       };
 
@@ -382,6 +459,15 @@
             "Mod+Equal" = "window-modify-primary-extent +0.05";
             "Mod+Tab" = "window-cycle-primary-extent";
             "Mod+Shift+Tab" = "window-cycle-primary-extent-back";
+
+            # Mouse wheel & drag scrolling (Mod = Alt)
+            "Mod+WheelUp" = "window-focus-left";
+            "Mod+WheelDown" = "window-focus-right";
+            "Mod+WheelLeft" = "window-focus-left";
+            "Mod+WheelRight" = "window-focus-right";
+            "Mod+Shift+WheelUp" = "column-move-left";
+            "Mod+Shift+WheelDown" = "column-move-right";
+            "Mod+MouseMiddle" = "layout-scroll-drag";
 
             # Scratchpad
             "Mod+Z" = "scratchpad-toggle";

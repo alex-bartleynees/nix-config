@@ -5,11 +5,11 @@ let
   macUsers = systemUsers.macUsers;
 in {
   desktop = {
-    desktop = "hyprland";
+    desktop = "umbriel";
     themeName = "gruvbox";
     enableThemeSpecialisations = false;
     enableDesktopSpecialisations = true;
-    desktopSpecialisations = [ "mangowc" "kde" "umbriel" ];
+    desktopSpecialisations = [ "mangowc" "kde" "hyprland" ];
     systemProfiles = [ "gaming-workstation" ];
     hostName = "desktop";
     users = users;

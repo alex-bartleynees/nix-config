@@ -717,6 +717,22 @@
         "type": "github"
       }
     },
+    "noctalia-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796868217,
+        "narHash": "sha256-UciP/JwjtaLmFbA068uchjrnXwHeRIFeWnrGg4u97xM=",
+        "owner": "noctalia-dev",
+        "repo": "official-plugins",
+        "rev": "4d299c298adda811d188f34f139eb0aa722a4614",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "official-plugins",
+        "type": "github"
+      }
+    },
     "nur": {
       "inputs": {
         "flake-parts": [
@@ -870,6 +886,7 @@
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_5",
         "noctalia": "noctalia",
+        "noctalia-plugins": "noctalia-plugins",
         "polaris": "polaris",
         "rag-ai": "rag-ai",
         "rex": "rex",
