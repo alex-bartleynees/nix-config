@@ -5,9 +5,8 @@ let
   primaryMonitors = builtins.filter (m: m.primary or false) monitors;
   primaryMonitor =
     if primaryMonitors != [ ] then (builtins.head primaryMonitors).name else "";
-  virtualDisplay =
-    let vd = config.gaming.streaming.virtualDisplay or null;
-    in if vd != null then vd else "";
+  virtualDisplay = let vd = config.gaming.streaming.virtualDisplay or null;
+  in if vd != null then vd else "";
 
   regreetWrapper = (pkgs.writeShellScriptBin "regreet" ''
     primary=${lib.escapeShellArg primaryMonitor}

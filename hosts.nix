@@ -54,10 +54,8 @@ in {
       }
     ];
     additionalUserProfiles = {
-      alexbn.profiles =
-        [ "vscode" "backend-developer" "reader" "db-tools" ];
-      alexbn-work.profiles =
-        [ "vscode" "backend-developer" "work" ];
+      alexbn.profiles = [ "vscode" "backend-developer" "reader" "db-tools" ];
+      alexbn-work.profiles = [ "vscode" "backend-developer" "work" ];
     };
   };
 
@@ -66,7 +64,7 @@ in {
     themeName = "gruvbox";
     hostName = "nixos-wsl";
     users = users;
-    additionalUserProfiles = { alexbn.profiles = [ "agent-tools" ]; };
+    additionalUserProfiles = { alexbn.profiles = [ ]; };
     stateVersion = "24.05";
     systemProfiles = [ "wsl" ];
   };
@@ -123,9 +121,7 @@ in {
       sdrSaturation = 1.0;
       primary = true;
     }];
-    additionalUserProfiles = {
-      alexbn.profiles = [ "vscode" "reader" ];
-    };
+    additionalUserProfiles = { alexbn.profiles = [ "vscode" "reader" ]; };
     systemProfiles = [ "linux-laptop" ];
   };
 

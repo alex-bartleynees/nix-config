@@ -48,17 +48,17 @@
 
           claude-code = {
             enable = true;
-            enableSandbox = pkgs.stdenv.hostPlatform.isLinux;
+            enableSandbox = false;
           };
 
           opencode = {
             enable = true;
-            enableSandbox = false; 
+            enableSandbox = false;
           };
 
           codex = {
             enable = true;
-            enableSandbox = pkgs.stdenv.hostPlatform.isLinux;
+            enableSandbox = false;
           };
 
           home.packages = with pkgs; [

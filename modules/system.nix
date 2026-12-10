@@ -25,9 +25,7 @@
         implementation = "broker";
       };
 
-      services.journald.settings.Journal = {
-        SystemMaxUse = "500M";
-      };
+      services.journald.settings.Journal = { SystemMaxUse = "500M"; };
 
       nix = {
         settings = {

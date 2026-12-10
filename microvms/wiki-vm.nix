@@ -33,7 +33,7 @@ in mkMicrovmSystem {
   mem = 4096;
   vcpu = 4;
   homeVolumeSize = 16384;
-  additionalUserProfiles = { alexbn.profiles = [ "agent-tools" ]; };
+  additionalUserProfiles = { alexbn.profiles = [ ]; };
   extraShares = [{
     proto = "virtiofs";
     tag = "obsidian-vault";
@@ -66,7 +66,8 @@ in mkMicrovmSystem {
       # Same uid as the host user so the virtiofs vault share is writable.
       users.users.${username}.uid = 1000;
 
-      systemd.tmpfiles.rules = [ "z /home/${username} 0755 ${username} users - -" ];
+      systemd.tmpfiles.rules =
+        [ "z /home/${username} 0755 ${username} users - -" ];
       systemd.services.systemd-tmpfiles-setup = {
         after = [ "home-${username}.mount" ];
         requires = [ "home-${username}.mount" ];

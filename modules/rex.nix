@@ -56,16 +56,18 @@
 
         # tailscaled reports ready before tailscale0 has an assigned tailnet IP,
         # so wait briefly for a tailnet address before starting rex-login-server.
-        systemd.services.rex-login-server = lib.mkIf cfg.tailnetListener.enable {
-          serviceConfig.ExecStartPre = pkgs.writeShellScript "rex-wait-for-tailnet" ''
-            for _ in $(seq 1 60); do
-              if ${pkgs.tailscale}/bin/tailscale ip -4 >/dev/null 2>&1; then
-                exit 0
-              fi
-              sleep 0.5
-            done
-          '';
-        };
+        systemd.services.rex-login-server =
+          lib.mkIf cfg.tailnetListener.enable {
+            serviceConfig.ExecStartPre =
+              pkgs.writeShellScript "rex-wait-for-tailnet" ''
+                for _ in $(seq 1 60); do
+                  if ${pkgs.tailscale}/bin/tailscale ip -4 >/dev/null 2>&1; then
+                    exit 0
+                  fi
+                  sleep 0.5
+                done
+              '';
+          };
       };
     };
 
@@ -124,20 +126,20 @@
             enable = true;
             extraListen = lib.optional cfg.tailnetListener.enable
               "tailnet://:${toString cfg.tailnetListener.port}";
-            extraArgs =
-              lib.optional (cfg.tailnetListener.enable && cfg.tailnetListener.allowIdentified)
+            extraArgs = lib.optional (cfg.tailnetListener.enable
+              && cfg.tailnetListener.allowIdentified)
               "--tailnet-allow-identified";
             tailscale = {
               enable = cfg.tailscale.enable;
               hostname = cfg.tailscale.hostname;
-              allowTailnetMembers =
-                cfg.tailscale.enable && cfg.tailscale.allowTailnetMembers;
+              allowTailnetMembers = cfg.tailscale.enable
+                && cfg.tailscale.allowTailnetMembers;
             };
           };
 
           home.activation.rexEnableLinger = lib.mkIf cfg.enableLinger
-            (lib.hm.dag.entryBetween [ "rexLingerNotice" ] [ "writeBoundary" ]
-              ''
+            (lib.hm.dag.entryBetween [ "rexLingerNotice" ]
+              [ "writeBoundary" ] ''
                 /usr/bin/sudo /usr/bin/loginctl enable-linger "$USER" || true
               '');
         })

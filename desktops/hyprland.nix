@@ -57,8 +57,8 @@
         {
           output = toRef m;
           mode = "${toString m.width}x${toString m.height}@${
-            toString (builtins.floor m.refresh)
-          }";
+              toString (builtins.floor m.refresh)
+            }";
           position = "${toString m.x}x${toString m.y}";
           scale = m.scale;
         } // lib.optionalAttrs m.vrr { vrr = 1; }
@@ -67,7 +67,7 @@
         } // lib.optionalAttrs m.hdr {
           bitdepth = 10;
           cm = "auto";
-          sdr_min_luminance = 0.005;
+          sdr_min_luminance = 5.0e-3;
           sdr_max_luminance = 200;
           sdrbrightness = m.sdrBrightness;
           sdrsaturation = m.sdrSaturation;
@@ -141,7 +141,8 @@
       workspaceBinds = lib.concatMap (i:
         let key = toString (if i == 10 then 0 else i);
         in [
-          (mkBind "${mod} + ${key}" "hl.dsp.focus({ workspace = ${toString i} })")
+          (mkBind "${mod} + ${key}"
+            "hl.dsp.focus({ workspace = ${toString i} })")
           (mkBind "${mod} + SHIFT + ${key}"
             "hl.dsp.window.move({ workspace = ${toString i} })")
         ]) (lib.range 1 10);
@@ -291,7 +292,7 @@
                 "mangoClose"
                 {
                   type = "bezier";
-                  points = [ [ 0.08 0.92 ] [ 0.0 1.0 ] ];
+                  points = [ [ 8.0e-2 0.92 ] [ 0.0 1.0 ] ];
                 }
               ];
             }
@@ -418,9 +419,8 @@
             (mkBind "${mod} + T" (mkExec terminal))
             (mkBind "${mod} + B" (mkExec browser))
             (mkBind "${mod} + C" (mkExec "code"))
-            (mkBind "${mod} + D"
-              (mkExec
-                "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"))
+            (mkBind "${mod} + D" (mkExec
+              "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"))
             (mkBind "${mod} + SHIFT + P"
               (mkExec "$HOME/.local/bin/powermenu powermenu-${theme.name}"))
             (mkBind "${mod} + SHIFT + T"
@@ -563,8 +563,8 @@
               locked = true;
               repeating = true;
             })
-            (mkBindOpts "XF86MonBrightnessDown" (mkExec "brightnessctl set 5%-")
-              {
+            (mkBindOpts "XF86MonBrightnessDown"
+              (mkExec "brightnessctl set 5%-") {
                 locked = true;
                 repeating = true;
               })

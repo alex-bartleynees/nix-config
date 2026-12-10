@@ -3,7 +3,8 @@ let
     let
       parts = builtins.split "@" spec;
       resPart = builtins.elemAt parts 0;
-      fpsPart = if builtins.length parts >= 3 then builtins.elemAt parts 2 else "120";
+      fpsPart =
+        if builtins.length parts >= 3 then builtins.elemAt parts 2 else "120";
       dims = builtins.split "x" resPart;
     in {
       width = builtins.fromJSON (builtins.elemAt dims 0);
@@ -15,13 +16,12 @@ in {
     let
       cfg = config.gaming;
       pCfg = cfg.streaming.polaris;
-      enabled = cfg.enable && cfg.streaming.enable
-        && cfg.streaming.backend == "polaris";
+      enabled = cfg.enable && cfg.streaming.enable && cfg.streaming.backend
+        == "polaris";
       primaryUser = (builtins.head users).username;
       res = parseRes cfg.streaming.resolution;
-      polarisPkg = pkgs.polaris-stream.override {
-        cudaSupport = pCfg.cudaSupport;
-      };
+      polarisPkg =
+        pkgs.polaris-stream.override { cudaSupport = pCfg.cudaSupport; };
     in {
       imports = [ inputs.polaris.nixosModules.default ];
 
@@ -35,7 +35,8 @@ in {
         preferVkDevice = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
-          description = "Vulkan PCI vendor:device ID for Gamescope (e.g. 10de:2783)";
+          description =
+            "Vulkan PCI vendor:device ID for Gamescope (e.g. 10de:2783)";
         };
 
         sdrContentNits = lib.mkOption {
@@ -64,9 +65,7 @@ in {
           users = [ primaryUser ];
           inherit (pCfg) streamMode preferVkDevice sdrContentNits;
           inherit (res) width height refresh;
-          environment = {
-            PROTON_ENABLE_WAYLAND = "0";
-          } // pCfg.environment;
+          environment = { PROTON_ENABLE_WAYLAND = "0"; } // pCfg.environment;
         };
       };
     };
@@ -78,7 +77,8 @@ in {
       enabled = ((osConfig.gaming or { }).enable or false)
         && (streaming.enable or false)
         && ((streaming.backend or "sunshine") == "polaris")
-        && builtins.elem username ((osConfig.services.polaris or { }).users or [ ]);
+        && builtins.elem username
+        ((osConfig.services.polaris or { }).users or [ ]);
       res = parseRes (streaming.resolution or "2560x1440@120");
       polarisPkg = pkgs.polaris-stream.override {
         cudaSupport = pCfg.cudaSupport or false;
@@ -98,7 +98,8 @@ in {
         };
 
         # Upstream polaris homeModule adds unwrapped pkgs.steam, shadowing NixOS's wrapped Steam (extraCompatPackages)
-        home.packages = lib.optional ((osConfig.programs.steam or { }).enable or false)
+        home.packages =
+          lib.optional ((osConfig.programs.steam or { }).enable or false)
           (lib.hiPrio osConfig.programs.steam.package);
       };
     };

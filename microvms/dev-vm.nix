@@ -29,7 +29,7 @@ in mkMicrovmSystem {
   vcpu = 8;
   # Writable store layer for things built inside the VM (sparse image).
   rwStoreSize = 81920;
-  additionalUserProfiles = { alexbn.profiles = [ "agent-tools" ]; };
+  additionalUserProfiles = { alexbn.profiles = [ ]; };
   extraShares = [
     {
       proto = "virtiofs";
@@ -123,10 +123,10 @@ in mkMicrovmSystem {
 
         services.wiki-agents = {
           enable = true;
-          browser.enable = true; 
+          browser.enable = true;
           vaults = [ "/home/${username}/Documents/obsidian-vault" ];
           # Listen on the host-only network so the host's browser can reach it
-          host =  "127.0.0.1"; # exposed via Tailscale Serve
+          host = "127.0.0.1"; # exposed via Tailscale Serve
           port = 4320; # 4317 is taken by `nix run .#dev`
           watchPollMs = 2000; # virtiofs doesn't report file changes
         };

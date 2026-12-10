@@ -208,7 +208,7 @@
               optimized = true;
               passes = 2;
               radius = 3;
-              noise = 0.02;
+              noise = 2.0e-2;
               brightness = 0.9;
               contrast = 0.9;
               saturation = 1.1;
@@ -320,8 +320,8 @@
 
           layer_rule = [
             {
-              match.namespace =
-                ''^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'';
+              match.namespace = ''
+                ^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'';
               blur = true;
               blur_ignore_alpha = 0.4;
               blur_popups = true;

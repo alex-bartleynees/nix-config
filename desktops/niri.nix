@@ -7,10 +7,7 @@
       useNautilus = false;
     };
 
-    environment.systemPackages = with pkgs; [
-      xwayland-satellite
-      uwsm
-    ];
+    environment.systemPackages = with pkgs; [ xwayland-satellite uwsm ];
 
     programs.uwsm = {
       enable = true;
@@ -70,8 +67,7 @@
         wallpaper = background;
         displayOffCommand =
           "${pkgs.niri}/bin/niri msg action power-off-monitors";
-        displayOnCommand =
-          "${pkgs.niri}/bin/niri msg action power-on-monitors";
+        displayOnCommand = "${pkgs.niri}/bin/niri msg action power-on-monitors";
       };
 
       waybar.sessionTarget = "wayland-session@niri.target";
@@ -174,8 +170,7 @@
               sh "$HOME/.local/bin/powermenu powermenu-${theme.name}";
             "Mod+Shift+T".spawn =
               sh "$HOME/.local/bin/themeselector powermenu-${theme.name}";
-            "Mod+Shift+W".spawn =
-              sh "$HOME/.local/bin/wallpaper ${theme.name}";
+            "Mod+Shift+W".spawn = sh "$HOME/.local/bin/wallpaper ${theme.name}";
             "Mod+I".spawn = sh "$HOME/.local/bin/keybindings ${theme.name}";
 
             # Lock screen
@@ -287,19 +282,20 @@
           # Repeated top-level KDL nodes (outputs, layer-rule, window-rule, spawn-at-startup)
           _children = (map (m: {
             output = {
-              _args = [ (if m.description != "" then m.description else m.name) ];
-              mode =
-                "${toString m.width}x${toString m.height}@${toString m.refresh}";
+              _args =
+                [ (if m.description != "" then m.description else m.name) ];
+              mode = "${toString m.width}x${toString m.height}@${
+                  toString m.refresh
+                }";
               position._props = {
                 x = m.x;
                 y = m.y;
               };
               scale = m.scale;
-            } // lib.optionalAttrs m.vrr {
-              variable-refresh-rate = { };
-            } // lib.optionalAttrs (m.transform != 0) {
-              transform = toString (360 - m.transform);
-            };
+            } // lib.optionalAttrs m.vrr { variable-refresh-rate = { }; }
+              // lib.optionalAttrs (m.transform != 0) {
+                transform = toString (360 - m.transform);
+              };
           }) monitors) ++ [
             # Layer rules for wallpaper backdrop
             {

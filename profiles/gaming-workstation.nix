@@ -26,7 +26,9 @@
       hardware.display = {
         edid.packages = [
           (pkgs.runCommand "tv-edid" { } ''
-            install -Dm444 ${../hardware/edid/tv.bin} $out/lib/firmware/edid/tv.bin
+            install -Dm444 ${
+              ../hardware/edid/tv.bin
+            } $out/lib/firmware/edid/tv.bin
           '')
         ];
         outputs."DP-3" = {
@@ -185,11 +187,8 @@
       };
     in lib.mkIf osConfig.profiles.gaming-workstation {
       services.kanshi = {
-        enable = builtins.elem osConfig.myConfig.desktop [
-          "mangowc"
-          "sway"
-          "river"
-        ];
+        enable =
+          builtins.elem osConfig.myConfig.desktop [ "mangowc" "sway" "river" ];
         settings = [
           {
             profile = {

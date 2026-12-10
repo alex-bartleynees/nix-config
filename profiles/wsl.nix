@@ -91,7 +91,8 @@ in {
           OLLAMA_IGPU_ENABLE = "1";
           LD_LIBRARY_PATH = "/usr/lib/wsl/lib";
           MESA_D3D12_DEFAULT_ADAPTER_NAME = "Intel";
-          VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/dzn_icd.x86_64.json";
+          VK_DRIVER_FILES =
+            "/run/opengl-driver/share/vulkan/icd.d/dzn_icd.x86_64.json";
         };
       };
 

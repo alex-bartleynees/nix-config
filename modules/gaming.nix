@@ -27,7 +27,12 @@ let
     WLR_RANDR = "${pkgs.wlr-randr}/bin/wlr-randr"
     HYPRCTL = "${hyprctlBin}" or (shutil.which("hyprctl") or "")
     KSCREEN_DOCTOR = "${kscreenDoctorBin}" or (shutil.which("kscreen-doctor") or "")
-    VIRTUAL_OUTPUT = "${if cfg.streaming.virtualDisplay != null then cfg.streaming.virtualDisplay else ""}"
+    VIRTUAL_OUTPUT = "${
+      if cfg.streaming.virtualDisplay != null then
+        cfg.streaming.virtualDisplay
+      else
+        ""
+    }"
     STATE_FILE = Path(
         os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     ) / "sunshine-display-state.json"
@@ -613,144 +618,146 @@ in {
     })
 
     # Game streaming config (Sunshine)
-    (lib.mkIf (cfg.enable && cfg.streaming.enable && cfg.streaming.backend == "sunshine") {
-      services.sunshine = {
-        enable = true;
-        package = pkgs.sunshine.override {
-          cudaSupport = cfg.streaming.gpu == "nvidia";
-        };
-        openFirewall = true;
-        capSysAdmin = true;
-        settings = {
-          encoder = if cfg.streaming.gpu == "nvidia" then
-            "nvenc"
-          else if cfg.streaming.gpu == "amd" then
-            "vaapi"
-          else
-            "libx264";
-          adapter_name = cfg.streaming.adapter;
-          capture = "kms";
-          output_name = cfg.streaming.monitor;
-          lan_encryption_mode = 0;
-          hevc_mode = 0;
-        } // lib.optionalAttrs (cfg.streaming.gpu == "amd") {
-          vaapi_strict_rc_buffer = "disabled";
-        };
-        applications = {
-          env = {
-            PATH = "$(PATH):$(HOME)/.local/bin";
-            XDG_SESSION_TYPE = "wayland";
-            WLR_NO_HARDWARE_CURSORS = "1";
-          } // lib.optionalAttrs (cfg.streaming.gpu == "nvidia") {
-            CUDA_VISIBLE_DEVICES = "0";
-            NVIDIA_VISIBLE_DEVICES = "all";
-            __NV_PRIME_RENDER_OFFLOAD = "1";
-            __GLX_VENDOR_LIBRARY_NAME = "nvidia";
-            GBM_BACKEND = "nvidia-drm";
+    (lib.mkIf (cfg.enable && cfg.streaming.enable && cfg.streaming.backend
+      == "sunshine") {
+        services.sunshine = {
+          enable = true;
+          package = pkgs.sunshine.override {
+            cudaSupport = cfg.streaming.gpu == "nvidia";
           };
-          apps = [
-            {
-              name = "4k Desktop";
-              prep-cmd = streamingPrepCmd;
-              exclude-global-prep-cmd = "false";
-              auto-detach = "true";
-            }
-            {
-              name = "Steam Big Picture";
-              prep-cmd = streamingPrepCmd;
-              detached = [ "steam-run-url steam://open/bigpicture" ];
-              exclude-global-prep-cmd = "false";
-              auto-detach = "true";
-              image-path = "steam.png";
-            }
-            {
-              name = "Heroic Launcher";
-              prep-cmd = streamingPrepCmd;
-              detached = [ "heroic-run" ];
-              exclude-global-prep-cmd = "false";
-              auto-detach = "true";
-            }
-          ];
+          openFirewall = true;
+          capSysAdmin = true;
+          settings = {
+            encoder = if cfg.streaming.gpu == "nvidia" then
+              "nvenc"
+            else if cfg.streaming.gpu == "amd" then
+              "vaapi"
+            else
+              "libx264";
+            adapter_name = cfg.streaming.adapter;
+            capture = "kms";
+            output_name = cfg.streaming.monitor;
+            lan_encryption_mode = 0;
+            hevc_mode = 0;
+          } // lib.optionalAttrs (cfg.streaming.gpu == "amd") {
+            vaapi_strict_rc_buffer = "disabled";
+          };
+          applications = {
+            env = {
+              PATH = "$(PATH):$(HOME)/.local/bin";
+              XDG_SESSION_TYPE = "wayland";
+              WLR_NO_HARDWARE_CURSORS = "1";
+            } // lib.optionalAttrs (cfg.streaming.gpu == "nvidia") {
+              CUDA_VISIBLE_DEVICES = "0";
+              NVIDIA_VISIBLE_DEVICES = "all";
+              __NV_PRIME_RENDER_OFFLOAD = "1";
+              __GLX_VENDOR_LIBRARY_NAME = "nvidia";
+              GBM_BACKEND = "nvidia-drm";
+            };
+            apps = [
+              {
+                name = "4k Desktop";
+                prep-cmd = streamingPrepCmd;
+                exclude-global-prep-cmd = "false";
+                auto-detach = "true";
+              }
+              {
+                name = "Steam Big Picture";
+                prep-cmd = streamingPrepCmd;
+                detached = [ "steam-run-url steam://open/bigpicture" ];
+                exclude-global-prep-cmd = "false";
+                auto-detach = "true";
+                image-path = "steam.png";
+              }
+              {
+                name = "Heroic Launcher";
+                prep-cmd = streamingPrepCmd;
+                detached = [ "heroic-run" ];
+                exclude-global-prep-cmd = "false";
+                auto-detach = "true";
+              }
+            ];
+          };
         };
-      };
 
-      security.wrappers.sunshine.capabilities =
-        lib.mkForce "cap_sys_admin,cap_sys_nice+p";
+        security.wrappers.sunshine.capabilities =
+          lib.mkForce "cap_sys_admin,cap_sys_nice+p";
 
-      systemd.user.services.sunshine.path = [ steamRunUrl heroicRun ];
+        systemd.user.services.sunshine.path = [ steamRunUrl heroicRun ];
 
-      systemd.user.services.steam-run-url-service = {
-        enable = true;
-        description = "Listen and starts steam games by id";
-        wantedBy = [ "graphical-session.target" ];
-        partOf = [ "graphical-session.target" ];
-        wants = [ "graphical-session.target" ];
-        after = [ "graphical-session.target" ];
-        environment = {
-          PROTON_ENABLE_WAYLAND = "1";
-          PROTON_ENABLE_HDR = "1";
+        systemd.user.services.steam-run-url-service = {
+          enable = true;
+          description = "Listen and starts steam games by id";
+          wantedBy = [ "graphical-session.target" ];
+          partOf = [ "graphical-session.target" ];
+          wants = [ "graphical-session.target" ];
+          after = [ "graphical-session.target" ];
+          environment = {
+            PROTON_ENABLE_WAYLAND = "1";
+            PROTON_ENABLE_HDR = "1";
+          };
+          serviceConfig = {
+            Restart = "always";
+            RestartSec = 1;
+            KillMode = "process";
+          };
+          script = toString
+            (pkgs.writers.writePython3 "steam-run-url-service" { } ''
+              import os
+              from pathlib import Path
+              import subprocess
+
+              pipe_path = Path(f'/run/user/{os.getuid()}/steam-run-url.fifo')
+              pipe_path.parent.mkdir(parents=True, exist_ok=True)
+              if not pipe_path.is_fifo():
+                  pipe_path.unlink(missing_ok=True)
+                  os.mkfifo(pipe_path, 0o600)
+              while True:
+                  with pipe_path.open(encoding='utf-8') as pipe:
+                      url = pipe.read().strip()
+                      if url:
+                          subprocess.Popen(['steam', url])
+            '');
+          path = [ config.programs.steam.package ];
         };
-        serviceConfig = {
-          Restart = "always";
-          RestartSec = 1;
-          KillMode = "process";
+
+        systemd.user.services.heroic-run-service = {
+          enable = true;
+          description = "Listen and starts heroic launcher";
+          wantedBy = [ "graphical-session.target" ];
+          partOf = [ "graphical-session.target" ];
+          wants = [ "graphical-session.target" ];
+          after = [ "graphical-session.target" ];
+          environment = {
+            PROTON_ENABLE_WAYLAND = "1";
+            PROTON_ENABLE_HDR = "1";
+          };
+          serviceConfig = {
+            Restart = "always";
+            RestartSec = 1;
+            KillMode = "process";
+          };
+          script = toString
+            (pkgs.writers.writePython3 "heroic-run-service" { } ''
+              import os
+              from pathlib import Path
+              import subprocess
+
+              pipe_path = Path(f'/run/user/{os.getuid()}/heroic-run.fifo')
+              pipe_path.parent.mkdir(parents=True, exist_ok=True)
+              if not pipe_path.is_fifo():
+                  pipe_path.unlink(missing_ok=True)
+                  os.mkfifo(pipe_path, 0o600)
+              while True:
+                  with pipe_path.open(encoding='utf-8') as pipe:
+                      if pipe.read().strip():
+                          subprocess.Popen(['heroic'])
+            '');
+          path = [ pkgs.heroic ];
         };
-        script = toString
-          (pkgs.writers.writePython3 "steam-run-url-service" { } ''
-            import os
-            from pathlib import Path
-            import subprocess
 
-            pipe_path = Path(f'/run/user/{os.getuid()}/steam-run-url.fifo')
-            pipe_path.parent.mkdir(parents=True, exist_ok=True)
-            if not pipe_path.is_fifo():
-                pipe_path.unlink(missing_ok=True)
-                os.mkfifo(pipe_path, 0o600)
-            while True:
-                with pipe_path.open(encoding='utf-8') as pipe:
-                    url = pipe.read().strip()
-                    if url:
-                        subprocess.Popen(['steam', url])
-          '');
-        path = [ config.programs.steam.package ];
-      };
-
-      systemd.user.services.heroic-run-service = {
-        enable = true;
-        description = "Listen and starts heroic launcher";
-        wantedBy = [ "graphical-session.target" ];
-        partOf = [ "graphical-session.target" ];
-        wants = [ "graphical-session.target" ];
-        after = [ "graphical-session.target" ];
-        environment = {
-          PROTON_ENABLE_WAYLAND = "1";
-          PROTON_ENABLE_HDR = "1";
-        };
-        serviceConfig = {
-          Restart = "always";
-          RestartSec = 1;
-          KillMode = "process";
-        };
-        script = toString (pkgs.writers.writePython3 "heroic-run-service" { } ''
-          import os
-          from pathlib import Path
-          import subprocess
-
-          pipe_path = Path(f'/run/user/{os.getuid()}/heroic-run.fifo')
-          pipe_path.parent.mkdir(parents=True, exist_ok=True)
-          if not pipe_path.is_fifo():
-              pipe_path.unlink(missing_ok=True)
-              os.mkfifo(pipe_path, 0o600)
-          while True:
-              with pipe_path.open(encoding='utf-8') as pipe:
-                  if pipe.read().strip():
-                      subprocess.Popen(['heroic'])
-        '');
-        path = [ pkgs.heroic ];
-      };
-
-      environment.systemPackages = [ steamRunUrl heroicRun ];
-    })
+        environment.systemPackages = [ steamRunUrl heroicRun ];
+      })
 
     # Moonlight config
     (lib.mkIf cfg.moonlight.enable {

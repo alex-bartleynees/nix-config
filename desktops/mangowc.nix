@@ -83,7 +83,7 @@
           blur_params = {
             num_passes = 2;
             radius = 5;
-            noise = 0.02;
+            noise = 2.0e-2;
             brightness = 0.9;
             contrast = 0.9;
             saturation = 1.2;
@@ -213,12 +213,10 @@
           urgent_color = "0x${builtins.substring 1 6 colors.locked_inactive}FF";
           scratchpad_color =
             "0x${builtins.substring 1 6 colors.groupbar_active}FF";
-          global_color = "0x${
-              builtins.substring 1 6 colors.groupbar_locked_active
-            }FF";
-          overlay_color = "0x${
-              builtins.substring 1 6 colors.groupbar_locked_inactive
-            }FF";
+          global_color =
+            "0x${builtins.substring 1 6 colors.groupbar_locked_active}FF";
+          overlay_color =
+            "0x${builtins.substring 1 6 colors.groupbar_locked_inactive}FF";
 
           # Monitor configuration
           monitor_rule = map (m:
@@ -248,7 +246,8 @@
                   "monitor_make:${m.vendor},monitor_model:${m.product},monitor_serial:${m.serial}"
                 else
                   "monitor_name:${m.name}";
-              in map (id: "id:${toString id},${tagId},layout_name:vertical_tile")
+              in map
+              (id: "id:${toString id},${tagId},layout_name:vertical_tile")
               (lib.range 0 9)) monitors;
 
           # Environment variables

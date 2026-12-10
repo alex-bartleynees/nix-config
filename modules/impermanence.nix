@@ -122,7 +122,9 @@ in {
           unitConfig.DefaultDependencies = "no";
           serviceConfig.Type = "oneshot";
           scriptArgs =
-            "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep} ${toString config.impermanence.keepOldRoots}";
+            "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep} ${
+              toString config.impermanence.keepOldRoots
+            }";
           script = ''
                           #!/bin/bash
 
