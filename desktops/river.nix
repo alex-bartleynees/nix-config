@@ -277,6 +277,12 @@
           riverctl rule-add -app-id "chromium-browser" ssd
           riverctl rule-add -app-id "com.mitchellh.ghostty" ssd
 
+          # Bitwarden browser extension popups
+          riverctl rule-add -app-id "*nngceckbapebfimnlniiiahkandclblb*" float
+          riverctl rule-add -title "Bitwarden" float
+          riverctl rule-add -title "_crx_nngceckbapebfimnlniiiahkandclblb" float
+          riverctl rule-add -title "Extension: (Bitwarden*" float
+
           # Startup applications
           dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP &
           systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP &

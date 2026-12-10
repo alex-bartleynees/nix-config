@@ -323,6 +323,19 @@
                 open-fullscreen = true;
               };
             }
+            {
+              window-rule = {
+                match._props.app-id = "nngceckbapebfimnlniiiahkandclblb";
+                open-floating = true;
+              };
+            }
+            {
+              window-rule = {
+                match._props.title =
+                  "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+                open-floating = true;
+              };
+            }
 
             # Startup commands
             {

@@ -1,0 +1,405 @@
+{
+  nixosConfig = { config, lib, pkgs, inputs, ... }: {
+    imports = [ inputs.umbriel.nixosModules.default ];
+
+    programs.umbriel.enable = true;
+    programs.xwayland.enable = true;
+
+    qt.enable = true;
+
+    xdg.portal = {
+      enable = true;
+      xdgOpenUsePortal = true;
+    };
+
+    # Noctalia power profile controls (avoid conflict with TLP on laptops)
+    services.power-profiles-daemon.enable =
+      lib.mkDefault (!config.services.tlp.enable);
+
+    # Wayland environment without WLR_DRM_NO_ATOMIC so HDR, VRR, tearing, and direct scanout work
+    environment.sessionVariables = {
+      NIXOS_OZONE_WL = "1";
+      XDG_SESSION_TYPE = "wayland";
+      GTK_USE_PORTAL = "1";
+      XCURSOR_SIZE = "24";
+      XCURSOR_THEME = "Adwaita";
+    };
+
+    environment.systemPackages = with pkgs; [
+      libsecret
+      udiskie
+      pulseaudio
+      adwaita-qt
+      gsettings-desktop-schemas
+      adwaita-icon-theme
+    ];
+
+    displayManager = {
+      enable = true;
+      autoLogin = {
+        enable = true;
+        command = "${config.programs.umbriel.package}/bin/start-umbriel";
+      };
+    };
+
+    system.nixos.tags = [ "umbriel" ];
+  };
+
+  homeConfig = { pkgs, lib, config, inputs, osConfig, ... }:
+    let
+      theme = osConfig.myConfig.theme;
+      monitors = osConfig.myConfig.monitors;
+      colors = theme.themeColors;
+      virtualDisplay = osConfig.gaming.streaming.virtualDisplay or null;
+
+      toTransform = t: if t == 0 then "normal" else toString (360 - t);
+
+      generatedOutputs = (builtins.listToAttrs (map (m: {
+        name = m.name;
+        value = {
+          enabled = true;
+          focus_at_startup = m.primary;
+          mode =
+            "${toString m.width}x${toString m.height}@${toString m.refresh}";
+          position = [ m.x m.y ];
+          scale = m.scale;
+          transform = toTransform m.transform;
+          vrr = if m.vrr then "fullscreen" else "disabled";
+          tearing = m.vrr;
+          hdr = if m.hdr then "auto" else "off";
+        };
+      }) monitors)) // lib.optionalAttrs (virtualDisplay != null) {
+        ${virtualDisplay} = { enabled = false; };
+      };
+
+      workspaceBinds = builtins.listToAttrs (lib.concatMap (i:
+        let key = toString (if i == 10 then 0 else i);
+        in [
+          {
+            name = "Mod+${key}";
+            value = "workspace-switch --index ${toString i}";
+          }
+          {
+            name = "Mod+Shift+${key}";
+            value = "window-move-to-workspace --index ${toString i}";
+          }
+        ]) (lib.range 1 10));
+    in {
+      imports = [
+        ./common/linux-desktop.nix
+        inputs.umbriel.homeModules.default
+        inputs.noctalia.homeModules.default
+      ];
+
+      # Noctalia provides the bar, launcher, notifications, wallpaper, idle, and lock screen
+      waybar.enable = lib.mkForce false;
+      dunst.enable = lib.mkForce false;
+
+      udiskie.enable = true;
+
+      # Stylix automatically provides Noctalia's custom palette, polarity, font_family,
+      # opacities, and wallpaper.default.path via its built-in noctalia target.
+      programs.noctalia = {
+        enable = true;
+        settings = {
+          wallpaper.enabled = true;
+          lockscreen = {
+            enabled = true;
+            lock_before_suspend = true;
+          };
+        };
+      };
+
+      programs.umbriel = {
+        enable = true;
+        package = null; # Installed system-wide via nixosConfig
+        settings = {
+          general = {
+            mod_key = "Alt";
+            autostart = [ "noctalia" ];
+            xwayland = true;
+            xwayland_native_resolution = true;
+            xwayland_xsettings = true;
+          };
+
+          appearance = {
+            prefer_no_csd = true;
+            border_width = 3;
+            corner_radius = 5;
+            blur = {
+              enabled = true;
+              optimized = true;
+              passes = 2;
+              radius = 3;
+              noise = 0.02;
+              brightness = 0.9;
+              contrast = 0.9;
+              saturation = 1.1;
+            };
+          };
+
+          colors = {
+            shadow = "#0000007F";
+            border = {
+              focused = "${colors.active_border}FF";
+              unfocused = "${colors.inactive_border}FF";
+            };
+          };
+
+          layout = {
+            mode = "scrolling";
+            gap = 10;
+            extent_presets = [ 0.333 0.5 0.667 1.0 ];
+            scrolling.default_extent_fraction = 1.0;
+          };
+
+          input = {
+            keyboard = {
+              layout = "us";
+              repeat_rate = 25;
+              repeat_delay = 600;
+              numlock_toggle = true;
+            };
+            touchpad = {
+              enabled = true;
+              tap = true;
+              natural_scroll = true;
+            };
+            focus = { follows_mouse = "sloppy"; };
+          };
+
+          output = generatedOutputs;
+
+          window_rule = [
+            { blur = true; }
+            {
+              match.app_id = "^dev\\.noctalia\\.Noctalia$";
+              default_floating = true;
+              default_floating_size_px = {
+                width = 1020;
+                height = 900;
+              };
+            }
+            {
+              match.app_id = "^dev\\.noctalia\\.UmbrielSharePicker$";
+              default_floating = true;
+              default_floating_size_px = {
+                width = 800;
+                height = 600;
+              };
+            }
+            {
+              match.app_id = "^dev\\.noctalia\\.UmbrielShortcuts$";
+              default_floating = true;
+              default_floating_size_px = {
+                width = 940;
+                height = 640;
+              };
+            }
+            {
+              match.title = "^(Picture-in-Picture|Picture in picture)$";
+              default_floating = true;
+              default_maximize = false;
+              default_position = {
+                x = 20;
+                y = 20;
+                anchor = "bottom_right";
+              };
+            }
+            {
+              match.title = "^notificationtoasts_.+_desktop";
+              default_position = {
+                x = 0;
+                y = 0;
+                anchor = "bottom_right";
+              };
+              default_focused = false;
+              default_pinned = true;
+            }
+            {
+              match.app_id = "^steam_app_.*$";
+              default_fullscreen = true;
+              vrr = "always";
+              tearing = true;
+            }
+            {
+              match.app_id = "nngceckbapebfimnlniiiahkandclblb";
+              default_floating = true;
+              default_floating_size_px = {
+                width = 400;
+                height = 600;
+              };
+            }
+            {
+              match.title =
+                "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+              default_floating = true;
+              default_floating_size_px = {
+                width = 400;
+                height = 600;
+              };
+            }
+          ];
+
+          layer_rule = [
+            {
+              match.namespace =
+                ''^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'';
+              blur = true;
+              blur_ignore_alpha = 0.4;
+              blur_popups = true;
+            }
+            {
+              match.namespace =
+                "^noctalia-(notification|dock|panel|attached-panel|osd)$";
+              blur_optimized = false;
+            }
+          ];
+
+          keybinds = {
+            # Applications & Noctalia shell
+            "Mod+T" = {
+              action = "spawn ghostty";
+              repeat = false;
+            };
+            "Mod+Return" = {
+              action = "spawn ghostty";
+              repeat = false;
+            };
+            "Mod+B" = {
+              action = "spawn brave";
+              repeat = false;
+            };
+            "Mod+C" = {
+              action = "spawn code";
+              repeat = false;
+            };
+            "Mod+Space" = "spawn noctalia msg panel-toggle launcher";
+            "Mod+D" = "spawn noctalia msg panel-toggle launcher";
+            "Mod+Shift+P" = "spawn noctalia msg panel-toggle session";
+            "Mod+N" = "spawn noctalia msg panel-toggle control-center";
+
+            # Lock screen & screenshot
+            "Mod+Ctrl+L" = "spawn noctalia msg session lock";
+            "Mod+P" = ''spawn grim -g "$(slurp -d)" - | wl-copy'';
+
+            # Audio, media & brightness (routed through Noctalia OSDs)
+            "XF86AudioRaiseVolume" = {
+              action = "spawn noctalia msg volume-up";
+              allow_when_locked = true;
+            };
+            "XF86AudioLowerVolume" = {
+              action = "spawn noctalia msg volume-down";
+              allow_when_locked = true;
+            };
+            "XF86AudioMute" = {
+              action = "spawn noctalia msg volume-mute";
+              allow_when_locked = true;
+              repeat = false;
+            };
+            "XF86AudioMicMute" = {
+              action = "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+              allow_when_locked = true;
+              repeat = false;
+            };
+            "XF86AudioPlay" = {
+              action = "spawn noctalia msg media toggle";
+              allow_when_locked = true;
+              repeat = false;
+            };
+            "XF86AudioNext" = {
+              action = "spawn noctalia msg media next";
+              allow_when_locked = true;
+            };
+            "XF86AudioPrev" = {
+              action = "spawn noctalia msg media previous";
+              allow_when_locked = true;
+            };
+            "XF86MonBrightnessUp" = {
+              action = "spawn noctalia msg brightness-up";
+              allow_when_locked = true;
+            };
+            "XF86MonBrightnessDown" = {
+              action = "spawn noctalia msg brightness-down";
+              allow_when_locked = true;
+            };
+
+            # Window management
+            "Mod+Q" = {
+              action = "window-close";
+              repeat = false;
+            };
+            "Mod+F" = {
+              action = "window-toggle-fullscreen";
+              repeat = false;
+            };
+            "Mod+Shift+F" = {
+              action = "window-toggle-maximize";
+              repeat = false;
+            };
+            "Mod+Shift+Space" = {
+              action = "window-toggle-floating";
+              repeat = false;
+            };
+            "Mod+W" = {
+              action = "column-toggle-tabbed";
+              repeat = false;
+            };
+            "Mod+O" = {
+              action = "overview-toggle";
+              repeat = false;
+            };
+
+            # Focus movement (Vi & arrow keys)
+            "Mod+H" = "window-focus-left";
+            "Mod+J" = "window-focus-down";
+            "Mod+K" = "window-focus-up";
+            "Mod+L" = "window-focus-right";
+            "Mod+Left" = "window-focus-left";
+            "Mod+Down" = "window-focus-down";
+            "Mod+Up" = "window-focus-up";
+            "Mod+Right" = "window-focus-right";
+
+            # Move windows & columns (Vi & arrow keys)
+            "Mod+Shift+H" = "column-move-left";
+            "Mod+Shift+J" = "window-move-down";
+            "Mod+Shift+K" = "window-move-up";
+            "Mod+Shift+L" = "column-move-right";
+            "Mod+Shift+Left" = "column-move-left";
+            "Mod+Shift+Down" = "window-move-down";
+            "Mod+Shift+Up" = "window-move-up";
+            "Mod+Shift+Right" = "column-move-right";
+
+            # Layout & column controls
+            "Mod+R" = "workspace-set-layout toggle";
+            "Mod+A" = "workspace-set-layout scrolling";
+            "Mod+E" = "workspace-set-layout dwindle";
+            "Mod+S" = "workspace-set-layout master";
+            "Mod+M" = "workspace-set-layout stacking";
+            "Mod+Comma" = "window-consume-left";
+            "Mod+Period" = "window-consume-right";
+            "Mod+Minus" = "window-modify-primary-extent -0.05";
+            "Mod+Equal" = "window-modify-primary-extent +0.05";
+            "Mod+Tab" = "window-cycle-primary-extent";
+            "Mod+Shift+Tab" = "window-cycle-primary-extent-back";
+
+            # Scratchpad
+            "Mod+Z" = "scratchpad-toggle";
+            "Mod+Shift+Z" = {
+              action = "window-toggle-scratchpad";
+              repeat = false;
+            };
+
+            # Session & config
+            "Mod+Shift+C" = "config-reload";
+            "Mod+Shift+E" = "session-quit";
+            "Mod+Shift+Escape" = {
+              action = "shortcuts-inhibit-toggle";
+              allow_when_inhibited = true;
+              repeat = false;
+            };
+          } // workspaceBinds;
+        };
+      };
+    };
+}

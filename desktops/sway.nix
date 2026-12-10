@@ -267,6 +267,19 @@
               criteria = { class = "^Steam$"; };
               command = "inhibit_idle focus";
             }
+            {
+              criteria = { app_id = "nngceckbapebfimnlniiiahkandclblb"; };
+              command =
+                "floating enable, resize set 400px 600px, move position center";
+            }
+            {
+              criteria = {
+                title =
+                  "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+              };
+              command =
+                "floating enable, resize set 400px 600px, move position center";
+            }
           ];
 
           # Input configuration

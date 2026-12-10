@@ -21,6 +21,9 @@
     # Cosmic config
     "/home/${username}/.config/cosmic"
 
+    # Noctalia shell UI settings & state (dock, theme overrides, plugins, clipboard)
+    "/home/${username}/.local/state/noctalia"
+
     # KDE/Plasma
     "/home/${username}/.config/kwinrc"
     "/home/${username}/.config/kglobalshortcutsrc"

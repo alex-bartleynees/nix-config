@@ -9,7 +9,7 @@ in {
     themeName = "gruvbox";
     enableThemeSpecialisations = false;
     enableDesktopSpecialisations = true;
-    desktopSpecialisations = [ "mangowc" "kde" ];
+    desktopSpecialisations = [ "mangowc" "kde" "umbriel" ];
     systemProfiles = [ "gaming-workstation" ];
     hostName = "desktop";
     users = users;

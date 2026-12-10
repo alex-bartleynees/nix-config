@@ -403,8 +403,12 @@
             "ALT+SHIFT,DOWN,viewtoright_have_client"
           ];
 
-          # Window rules for steam games
-          window_rule = [ "is_fullscreen:1,app_id:^steam_app_.*$" ];
+          # Window rules for steam games and Bitwarden browser extension
+          window_rule = [
+            "is_fullscreen:1,app_id:^steam_app_.*$"
+            "is_floating:1,width:400,height:600,app_id:.*nngceckbapebfimnlniiiahkandclblb.*"
+            "is_floating:1,width:400,height:600,title:^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$"
+          ];
         };
         autostart_sh = ''
           # UWSM finalize for proper session management - export all critical Wayland variables

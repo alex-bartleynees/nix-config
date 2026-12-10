@@ -58,6 +58,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    umbriel = {
+      url = "github:noctalia-dev/umbriel/cachix";
+      # Do not follow nixpkgs: umbriel must keep its locked nixpkgs to hit noctalia.cachix.org
+    };
+
+    noctalia = {
+      url = "github:noctalia-dev/noctalia/cachix";
+      # Do not follow nixpkgs: noctalia must keep its locked nixpkgs to hit noctalia.cachix.org
+    };
+
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";

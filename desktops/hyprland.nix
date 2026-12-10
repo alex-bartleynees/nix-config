@@ -618,6 +618,21 @@
               fullscreen = true;
               immediate = true;
             }
+            {
+              name = "bitwarden-extension-class";
+              match.class = "^.*nngceckbapebfimnlniiiahkandclblb.*$";
+              float = true;
+              center = true;
+              size = "400 600";
+            }
+            {
+              name = "bitwarden-extension-title";
+              match.title =
+                "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+              float = true;
+              center = true;
+              size = "400 600";
+            }
           ];
         };
 
