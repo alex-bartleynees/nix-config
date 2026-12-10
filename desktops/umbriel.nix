@@ -101,6 +101,13 @@
       # opacities, and wallpaper.default.path via its built-in noctalia target.
       programs.noctalia = {
         enable = true;
+        # Stylix maps base16 slots the same way for every scheme; use the theme's own accents instead
+        customPalettes.stylix.dark = {
+          mPrimary = lib.mkForce colors.active_border;
+          mSecondary = lib.mkForce colors.locked_active;
+          mOnSurface = lib.mkForce colors.text;
+          mOutline = lib.mkForce colors.inactive_border;
+        };
         settings = {
           wallpaper.enabled = true;
           lockscreen = {
@@ -446,6 +453,10 @@
             "Mod+Shift+Down" = "window-move-down";
             "Mod+Shift+Up" = "window-move-up";
             "Mod+Shift+Right" = "column-move-right";
+
+            # Move window to other monitor
+            "Mod+Ctrl+Left" = "window-move-to-output-left";
+            "Mod+Ctrl+Right" = "window-move-to-output-right";
 
             # Layout & column controls
             "Mod+R" = "workspace-set-layout toggle";
