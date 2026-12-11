@@ -105,21 +105,6 @@ in {
       programs.nix-ld = {
         enable = true;
         package = pkgs.nix-ld;
-        libraries = with pkgs; [
-          wayland
-          libxkbcommon
-          libGL
-          libglvnd
-          fontconfig
-          freetype
-        ];
-      };
-
-      # Qt theming for WSL
-      qt = {
-        enable = true;
-        platformTheme = "gnome";
-        style = "adwaita-dark";
       };
 
       # VSCode remote workaround
@@ -151,9 +136,6 @@ in {
         gnupg
         docker-credential-helpers
 
-        adwaita-qt
-        gsettings-desktop-schemas
-        adwaita-icon-theme
         openssl
         zlib
         stdenv.cc.cc.lib

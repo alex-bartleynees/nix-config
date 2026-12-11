@@ -29,7 +29,6 @@
       libsecret
       udiskie
       pulseaudio
-      adwaita-qt
       gsettings-desktop-schemas
       adwaita-icon-theme
     ];

@@ -24,8 +24,7 @@
     blueman
     pulseaudio
 
-    # Qt/GTK theming packages
-    adwaita-qt
+    # GTK theming packages
     gsettings-desktop-schemas
     adwaita-icon-theme
   ];
