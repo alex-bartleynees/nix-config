@@ -79,8 +79,6 @@ in {
         };
       };
 
-      services.t3.enable = true;
-
       services.rag-ai.backing = {
         enable = false;
         user = "alexbn";

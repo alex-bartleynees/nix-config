@@ -45,7 +45,7 @@ in mkMicrovmSystem {
     }
   ];
   extraModules = [
-    ({ pkgs, ... }: {
+    ({ config, pkgs, ... }: {
       system.stateVersion = "25.05";
       nixpkgs.config.allowUnfree = true;
 
@@ -61,8 +61,7 @@ in mkMicrovmSystem {
 
       services.vscode-server.enable = true;
 
-      services.t3.enable = true;
-      systemd.services.t3 = {
+      systemd.services.t3 = lib.mkIf config.services.t3.enable {
         after = [ "home-alexbn.mount" ];
         requires = [ "home-alexbn.mount" ];
       };
