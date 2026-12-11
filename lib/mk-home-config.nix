@@ -33,18 +33,15 @@ in home-manager.lib.homeManagerConfiguration {
       };
     };
   };
-  modules = homeModules ++ [
-    inputs.wiki-agents.homeManagerModules.default
-    inputs.rag-ai.homeManagerModules.default
-    inputs.rex.homeManagerModules.default
-  ] ++ [{
-    fonts.fontconfig.enable = true;
+  modules = homeModules ++ [ inputs.wiki-agents.homeManagerModules.default ]
+    ++ [{
+      fonts.fontconfig.enable = true;
 
-    home.packages = [ pkgs.glibcLocales ];
-    home.sessionVariables = {
-      LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
-      LANG = lib.mkDefault "en_GB.UTF-8";
-      LC_ALL = lib.mkDefault "en_GB.UTF-8";
-    };
-  }] ++ extraModules;
+      home.packages = [ pkgs.glibcLocales ];
+      home.sessionVariables = {
+        LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
+        LANG = lib.mkDefault "en_GB.UTF-8";
+        LC_ALL = lib.mkDefault "en_GB.UTF-8";
+      };
+    }] ++ extraModules;
 }

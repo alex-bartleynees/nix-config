@@ -1,4 +1,4 @@
-{ users, lib, config, self, ... }:
+{ users, lib, config, inputs, self, ... }:
 let
   usersWithSecrets = lib.filter
     (user: config.myUsers.${user.username}.needsPasswordSecret or false) users;
@@ -12,6 +12,8 @@ let
     };
   }) usersWithSecrets);
 in {
+  imports = [ inputs.sops-nix.nixosModules.sops ];
+
   sops = {
     defaultSopsFile = "${self}/secrets/secrets.yaml";
     age.keyFile = "/etc/sops/age/keys.txt";

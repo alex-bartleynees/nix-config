@@ -1,6 +1,8 @@
-{ config, lib, self, ... }:
+{ config, inputs, lib, self, ... }:
 let cfg = config.microvmHost;
 in {
+  imports = [ inputs.microvm.nixosModules.host ];
+
   options.microvmHost = {
     enable = lib.mkEnableOption "MicroVM host support";
 

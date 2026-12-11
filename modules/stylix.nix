@@ -2,6 +2,8 @@
 
 let cfg = config.stylixTheming;
 in {
+  imports = [ inputs.stylix.nixosModules.stylix ];
+
   options.stylixTheming = {
     enable = lib.mkEnableOption "Stylix theming support";
 

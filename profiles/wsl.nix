@@ -5,8 +5,10 @@ let
   windowsVault = "/mnt/c/Users/AlexanderNees/Documents/obsidian-vault";
   wslVault = "/home/alexbn/Documents/obsidian-vault";
 in {
-  nixosConfig = { config, lib, pkgs, users, inputs, ... }:
-    lib.mkIf config.profiles.wsl {
+  nixosConfig = { config, lib, pkgs, users, inputs, ... }: {
+    imports = [ inputs.nixos-wsl.nixosModules.wsl ];
+
+    config = lib.mkIf config.profiles.wsl {
       # Use base profile for core services
       profiles.base = true;
 
@@ -231,6 +233,7 @@ in {
         };
       };
     };
+  };
 
   homeConfig = { osConfig, lib, ... }:
     lib.mkIf osConfig.profiles.wsl {

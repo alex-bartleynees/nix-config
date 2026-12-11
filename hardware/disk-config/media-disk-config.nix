@@ -1,4 +1,6 @@
-{ pkgs, ... }: {
+{ inputs, pkgs, ... }: {
+  imports = [ inputs.disko.nixosModules.disko ];
+
   disko.devices = {
     disk = {
       sda = {

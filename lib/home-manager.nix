@@ -35,8 +35,6 @@
       sharedModules = [
         "${paths.lib}/custom-options.nix"
         inputs.wiki-agents.homeManagerModules.default
-        inputs.rag-ai.homeManagerModules.default
-        inputs.rex.homeManagerModules.default
       ] ++ sharedModules;
     };
   })

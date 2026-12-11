@@ -1,4 +1,6 @@
-{
+{ inputs, ... }: {
+  imports = [ inputs.disko.nixosModules.disko ];
+
   disko.devices = {
     disk = {
       nvme1n1 = {

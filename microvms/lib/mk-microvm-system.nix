@@ -50,15 +50,8 @@ in nixpkgs.lib.nixosSystem {
   };
   modules = [
     inputs.microvm.nixosModules.microvm
-    inputs.microvm.nixosModules.host
     inputs.home-manager.nixosModules.home-manager
-    inputs.sops-nix.nixosModules.sops
-    inputs.stylix.nixosModules.stylix
-    inputs.disko.nixosModules.disko
-    inputs.nixos-wsl.nixosModules.wsl
     inputs.vscode-server.nixosModules.default
-    inputs.rag-ai.nixosModules.default
-    inputs.rex.nixosModules.default
     "${paths.lib}/custom-options.nix"
     "${paths.lib}/locale.nix"
     "${paths.users}/${username}.nix"

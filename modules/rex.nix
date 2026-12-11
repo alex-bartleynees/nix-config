@@ -1,9 +1,11 @@
 {
-  nixosConfig = { config, lib, pkgs, users, ... }:
+  nixosConfig = { config, inputs, lib, pkgs, users, ... }:
     let
       cfg = config.rex;
       primaryUser = builtins.head cfg.users;
     in {
+      imports = [ inputs.rex.nixosModules.default ];
+
       options.rex = {
         enable = lib.mkEnableOption "Rex server";
         users = lib.mkOption {
@@ -71,14 +73,16 @@
       };
     };
 
-  homeConfig =
-    { config, lib, pkgs, username, osConfig ? { }, userProfiles ? [ ], ... }:
+  homeConfig = { config, inputs, lib, pkgs, username, osConfig ? { }
+    , userProfiles ? [ ], ... }:
     let
       cfg = config.rex;
       osRex = osConfig.rex or { };
       osRexEnabled = (osRex.enable or false)
         && builtins.elem username (osRex.users or [ username ]);
     in {
+      imports = [ inputs.rex.homeManagerModules.default ];
+
       options.rex = {
         enable = lib.mkEnableOption "Rex personal server";
         enableLinger = lib.mkOption {
