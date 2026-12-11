@@ -23,7 +23,10 @@ in {
       polarisPkg =
         pkgs.polaris-stream.override { cudaSupport = pCfg.cudaSupport; };
     in {
-      imports = [ inputs.polaris.nixosModules.default ];
+      imports = [
+        inputs.polaris.nixosModules.default
+        inputs.polaris.nixosModules.overlay
+      ];
 
       options.gaming.streaming.polaris = {
         streamMode = lib.mkOption {
