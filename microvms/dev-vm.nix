@@ -1,30 +1,11 @@
 { inputs }:
 let
-  inherit (inputs) nixpkgs;
-  self = inputs.self;
-  lib = nixpkgs.lib;
-
   username = "alexbn";
   hostName = "dev-vm";
 
-  paths = import "${self}/paths.nix" self;
-
-  vmNames = import "${paths.microvmsLib}/microvm-vms.nix";
-  vmNetwork =
-    (import "${paths.microvmsLib}/microvm-network.nix" { inherit lib; }
-      vmNames).${hostName};
-
-  pkgs = import nixpkgs {
-    system = "x86_64-linux";
-    config.allowUnfree = true;
-  };
-  theme = import "${paths.themes}/tokyo-night.nix" { inherit inputs pkgs; };
-
   mkMicrovmSystem = import ./lib/mk-microvm-system.nix { inherit inputs; };
 in mkMicrovmSystem {
-  inherit hostName;
-  inherit (vmNetwork) ipAddress tapId mac gateway;
-  inherit username;
+  inherit hostName username;
   mem = 16384;
   vcpu = 8;
   # Writable store layer for things built inside the VM (sparse image).
@@ -46,27 +27,11 @@ in mkMicrovmSystem {
   ];
   extraModules = [
     ({ pkgs, ... }: {
-      system.stateVersion = "25.05";
-      nixpkgs.config.allowUnfree = true;
-
       # Reclaim host RAM after memory-heavy runs (e.g. large vitest suites)
       # instead of it staying pinned to the VM's RSS for its whole lifetime.
       microvm.balloon = true;
-      myConfig = {
-        inherit theme;
-        desktop = "none";
-        monitors = [ ];
-        systemProfiles = [ ];
-      };
 
       services.vscode-server.enable = true;
-
-      systemd.tmpfiles.rules = [ "z /home/alexbn 0755 alexbn users - -" ];
-
-      systemd.services.systemd-tmpfiles-setup = {
-        after = [ "home-alexbn.mount" ];
-        requires = [ "home-alexbn.mount" ];
-      };
 
       networking.firewall.allowedTCPPorts = [
         # node/vite/react/webpack dev servers
@@ -86,28 +51,12 @@ in mkMicrovmSystem {
         4320
       ];
 
-      users.users.${username}.uid = 1000;
-
-      sops = {
-        defaultSopsFile = "${self}/secrets/secrets.yaml";
-        age.keyFile = lib.mkForce "/var/lib/sops-nix/age-key.txt";
-        secrets."passwords/${username}" = {
-          neededForUsers = true;
-          mode = "0400";
-          owner = "root";
-        };
-      };
-
       services.rag-ai.backing = {
         enable = true;
         user = username;
       };
 
       home-manager.users.${username} = {
-        claude-code.enableSandbox = lib.mkForce false;
-        opencode.enableSandbox = lib.mkForce false;
-        codex.enableSandbox = lib.mkForce false;
-        shell.enableAtuin = lib.mkForce false;
         home.packages = [ pkgs.mkcert ];
 
         services.rag-ai = {

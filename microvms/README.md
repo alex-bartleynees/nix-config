@@ -33,7 +33,7 @@ ssh-keygen -t ed25519 -N "" \
 sudo nixos-rebuild switch --flake .#media
 ```
 
-sops: the VM generates its age key on first boot (`wiki-vm-age-key-bootstrap`). Read
+sops: the VM generates its age key on first boot (`sops-age-key-bootstrap`). Read
 `/var/lib/sops-nix/age-key.pub` over SSH, add it to `.sops.yaml` as `&wiki-vm`, run
 `sops updatekeys secrets/secrets.yaml`, add the auth key with
 `sops set secrets/secrets.yaml '["wiki-vm"]["tailscale-authkey"]' '"tskey-..."'`, rebuild
@@ -190,7 +190,7 @@ sudo nixos-rebuild switch --flake .#desktop
 Unlike `dev-vm`, the `netclaw` account deliberately has **no `wheel`/sudo access** — it's
 the account `netclawd` itself runs as, and this is an AI agent daemon with its own tool/skill
 execution, so it should never have a path to root. Key generation instead runs as a
-declarative root oneshot (`systemd.services.netclaw-age-key-bootstrap` in `agent-vm.nix`)
+declarative root oneshot (`sops-age-key-bootstrap`, enabled with `generateAgeKey = true` in `agent-vm.nix`)
 that fires automatically on first boot and leaves only the **public** key world-readable.
 
 ```bash

@@ -1,31 +1,12 @@
 { inputs }:
 let
-  inherit (inputs) nixpkgs;
-  self = inputs.self;
-  lib = nixpkgs.lib;
-
   username = "netclaw";
   hostName = "agent-vm";
 
-  paths = import "${self}/paths.nix" self;
-
-  vmNames = import "${paths.microvmsLib}/microvm-vms.nix";
-  vmNetwork =
-    (import "${paths.microvmsLib}/microvm-network.nix" { inherit lib; }
-      vmNames).${hostName};
-
-  pkgs = import nixpkgs {
-    system = "x86_64-linux";
-    config.allowUnfree = true;
-  };
-  theme = import "${paths.themes}/tokyo-night.nix" { inherit inputs pkgs; };
-
   mkMicrovmSystem = import ./lib/mk-microvm-system.nix { inherit inputs; };
 in mkMicrovmSystem {
-  inherit hostName;
-  inherit (vmNetwork) ipAddress tapId mac gateway;
-  inherit username;
-  homeDirectory = "/home/${username}";
+  inherit hostName username;
+  generateAgeKey = true;
   homeVolumeSize = 16384;
   extraShares = [{
     proto = "virtiofs";
@@ -35,7 +16,6 @@ in mkMicrovmSystem {
   }];
   extraModules = [
     ({ config, lib, pkgs, ... }: {
-      system.stateVersion = "25.05";
       environment.systemPackages = [
         inputs.netclaw.packages.${pkgs.stdenv.hostPlatform.system}.netclaw
         pkgs.gws
@@ -50,18 +30,9 @@ in mkMicrovmSystem {
         ln -sf ${pkgs.bash}/bin/bash /bin/.bash.tmp
         mv /bin/.bash.tmp /bin/bash
       '';
-      myConfig = {
-        inherit theme;
-        desktop = "none";
-        monitors = [ ];
-        systemProfiles = [ ];
-      };
 
       home-manager.users.${username} = { lib, osConfig, ... }: {
-        shell = {
-          enable = true;
-          enableAtuin = lib.mkForce false;
-        };
+        shell.enable = true;
 
         neovim.enable = true;
 
@@ -116,36 +87,7 @@ in mkMicrovmSystem {
         ];
       };
 
-      systemd.tmpfiles.rules = [ "z /home/netclaw 0755 netclaw users - -" ];
-      systemd.services.systemd-tmpfiles-setup = {
-        after = [ "home-netclaw.mount" ];
-        requires = [ "home-netclaw.mount" ];
-      };
-
-      systemd.services.netclaw-age-key-bootstrap = {
-        description = "Generate agent-vm sops age key if missing";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "var.mount" ];
-        requires = [ "var.mount" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = ''
-          set -euo pipefail
-          mkdir -p /var/lib/sops-nix
-          if [ ! -s /var/lib/sops-nix/age-key.txt ]; then
-            ${pkgs.age}/bin/age-keygen -o /var/lib/sops-nix/age-key.txt
-          fi
-          ${pkgs.age}/bin/age-keygen -y /var/lib/sops-nix/age-key.txt \
-            > /var/lib/sops-nix/age-key.pub
-          chmod 644 /var/lib/sops-nix/age-key.pub
-        '';
-      };
-
       sops = {
-        defaultSopsFile = "${self}/secrets/secrets.yaml";
-        age.keyFile = lib.mkForce "/var/lib/sops-nix/age-key.txt";
         secrets."netclaw/openai-api-key" = { };
         secrets."netclaw/tailscale-authkey" = { };
         secrets."netclaw/discord-bot-token" = { };
@@ -171,8 +113,6 @@ in mkMicrovmSystem {
           '';
         };
       };
-
-      users.users.${username}.uid = 1000;
     })
   ];
 }
