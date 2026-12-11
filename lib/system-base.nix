@@ -18,6 +18,7 @@ let
       myConfig = { inherit theme desktop monitors systemProfiles; };
       networking.hostName = hostName;
       system.stateVersion = stateVersion;
+      nixpkgs.overlays = lib.mkAfter [ (import "${self}/overlays") ];
     }
   ] ++ coreModules ++ profileModules ++ userModules;
 

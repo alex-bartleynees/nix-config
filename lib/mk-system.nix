@@ -16,7 +16,6 @@
     pkgs = import nixpkgs {
       inherit system;
       config = allowUnfreeConfig;
-      overlays = [ (import "${self}/overlays") ];
     };
 
     # Hardware configuration
