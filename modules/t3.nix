@@ -17,12 +17,18 @@
       };
 
       config = lib.mkIf cfg.enable {
+        environment.systemPackages = [ pkgs.t3code ];
+        environment.sessionVariables.T3CODE_TELEMETRY_ENABLED = "false";
+
         systemd.services.t3 = {
           description = "t3 server";
           after = [ "network.target" ];
           wantedBy = [ "multi-user.target" ];
           path = with pkgs; [ git gh openssh ];
-          environment = { SHELL = "${pkgs.bash}/bin/bash"; };
+          environment = {
+            SHELL = "${pkgs.bash}/bin/bash";
+            T3CODE_TELEMETRY_ENABLED = "false";
+          };
           serviceConfig = {
             ExecStart = "${pkgs.t3code}/bin/t3 serve --host ${cfg.host}";
             User = cfg.user;
@@ -49,6 +55,9 @@
       };
 
       config = lib.mkIf cfg.enable {
+        home.packages = [ pkgs.t3code ];
+        home.sessionVariables.T3CODE_TELEMETRY_ENABLED = "false";
+
         systemd.user.services.t3 = {
           Unit = {
             Description = "t3 server";
@@ -61,6 +70,7 @@
                 lib.makeBinPath (with pkgs; [ git gh openssh ])
               }:/usr/bin:/bin"
               "SHELL=${pkgs.bash}/bin/bash"
+              "T3CODE_TELEMETRY_ENABLED=false"
             ];
             Restart = "on-failure";
           };
