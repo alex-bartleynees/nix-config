@@ -1,6 +1,6 @@
 { inputs }:
 { system ? "x86_64-linux", username, homeDirectory ? "/home/${username}"
-, themeName ? "tokyo-night", userProfiles ? [ "developer" ], gitConfig ? { }
+, themeName ? "tokyo-night", userProfiles ? [ ], gitConfig ? { }
 , extraModules ? [ ], }:
 let
   inherit (inputs) nixpkgs home-manager;

@@ -11,6 +11,7 @@ in
 {
   "alexbn@linux" = {
     username = "alexbn";
+    userProfiles = [ "developer" ];
     inherit gitConfig;
   };
 

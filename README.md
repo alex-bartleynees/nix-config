@@ -182,11 +182,12 @@ nix run home-manager/master -- switch --flake .#alexbn@linux
 home-manager switch --flake .#alexbn@linux
 ```
 
-`alexbn@linux` enables the `developer` profile by default (neovim, shell,
+`alexbn@linux` enables the `developer` profile (neovim, shell,
 git, direnv, distrobox, claude-code, opencode, codex, and common CLI tools —
 same set as the `developer` profile documented below). Add more
 entries in `standalone-homes.nix` for other users/machines; see the arguments (`username`, `homeDirectory`, `system`,
 `userProfiles`, `gitConfig`, `extraModules`) in `lib/mk-home-config.nix`.
+`userProfiles` defaults to none, so list every profile an entry needs.
 
 #### exe.dev VMs
 
