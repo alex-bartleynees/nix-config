@@ -179,9 +179,6 @@
               enable = true;
               browser.enable = true;
               enableLinger = true;
-              vaults = [ "/home/exedev/Documents/obsidian-vault" ];
-              port = 4320;
-              watchPollMs = 2000; # SSHFS doesn't report file changes
             };
           }];
         };

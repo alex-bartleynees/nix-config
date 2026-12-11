@@ -23,7 +23,6 @@ let
   # The media host's Syncthing copy of the vault (see profiles/media-server.nix).
   hostVault = "/home/${username}/projects/obsidian-vault";
   vault = "/home/${username}/Documents/obsidian-vault";
-  port = 4320;
 
   mkMicrovmSystem = import ./lib/mk-microvm-system.nix { inherit inputs; };
 in mkMicrovmSystem {
@@ -59,7 +58,10 @@ in mkMicrovmSystem {
         serve = {
           enable = true;
           services.wiki-agents.endpoints."tcp:443" =
-            "http://127.0.0.1:${toString port}";
+            "http://127.0.0.1:${
+              toString
+              config.home-manager.users.${username}.services.wiki-agents.port
+            }";
         };
       };
 
@@ -117,10 +119,6 @@ in mkMicrovmSystem {
           enable = true;
           # Start at boot without anyone logging in.
           enableLinger = true;
-          vaults = [ vault ];
-          host = "127.0.0.1"; # exposed via Tailscale Serve
-          inherit port;
-          watchPollMs = 2000; # virtiofs doesn't report host-side changes
         };
       };
     })
