@@ -45,7 +45,7 @@ in mkMicrovmSystem {
     }
   ];
   extraModules = [
-    ({ config, pkgs, ... }: {
+    ({ pkgs, ... }: {
       system.stateVersion = "25.05";
       nixpkgs.config.allowUnfree = true;
 
@@ -61,10 +61,6 @@ in mkMicrovmSystem {
 
       services.vscode-server.enable = true;
 
-      systemd.services.t3 = lib.mkIf config.services.t3.enable {
-        after = [ "home-alexbn.mount" ];
-        requires = [ "home-alexbn.mount" ];
-      };
       systemd.tmpfiles.rules = [ "z /home/alexbn 0755 alexbn users - -" ];
 
       systemd.services.systemd-tmpfiles-setup = {
