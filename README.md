@@ -8,6 +8,7 @@ Highly flexible multi-host and multi-user support.
 ```
 ├── flake.nix             # Main Nix flake configuration
 ├── hosts.nix             # Host definitions (monitors, profiles, specialisations)
+├── standalone-homes.nix  # Home Manager configs for non-NixOS machines
 ├── desktops/             # Desktop environment configurations (combined NixOS + Home Manager modules)
 │   └── common/           # Shared desktop modules (wayland, wlroots, linux-desktop)
 ├── hardware/             # Disk configs and hardware profiles
@@ -171,7 +172,7 @@ darwin-rebuild switch --flake .#macbook
 
 For non-NixOS hosts (e.g. Ubuntu) where you only want the Home Manager side
 of this config — dev tools, shell, dotfiles — without a full NixOS system.
-Defined via `lib/mk-home-config.nix` and the `homeConfigurations` flake output:
+Defined in `standalone-homes.nix` and built by `lib/mk-home-config.nix`:
 
 ```bash
 # Install home-manager if you don't have it yet
@@ -184,8 +185,7 @@ home-manager switch --flake .#alexbn@linux
 `alexbn@linux` enables the `developer` profile by default (neovim, shell,
 git, direnv, distrobox, claude-code, opencode, codex, and common CLI tools —
 same set as the `developer` profile documented below). Add more
-`homeConfigurations` entries in `flake.nix` via `mkHomeConfig` for other
-users/machines; see its arguments (`username`, `homeDirectory`, `system`,
+entries in `standalone-homes.nix` for other users/machines; see the arguments (`username`, `homeDirectory`, `system`,
 `userProfiles`, `gitConfig`, `extraModules`) in `lib/mk-home-config.nix`.
 
 #### exe.dev VMs
