@@ -21,6 +21,7 @@ in
     userProfiles = [
       "developer"
       "agent-tools"
+      "work"
     ];
     themeName = "gruvbox";
     inherit gitConfig;

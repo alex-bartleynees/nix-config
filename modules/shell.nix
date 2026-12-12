@@ -107,6 +107,16 @@
         programs.zsh = lib.mkIf cfg.enableZsh {
           enable = true;
           shellAliases = commonAliases;
+          # Non-interactive SSH (e.g. Rex clients running `rex` remotely) only
+          # sources .zshenv, so make the Nix profile reachable there too.
+          envExtra = ''
+            for _nix_bin in "$HOME/.nix-profile/bin" "/nix/var/nix/profiles/default/bin"; do
+              if [[ -d "$_nix_bin" && ":$PATH:" != *":$_nix_bin:"* ]]; then
+                export PATH="$_nix_bin:$PATH"
+              fi
+            done
+            unset _nix_bin
+          '';
           initContent = ''
             [ -f ~/.p10k.zsh ] && source ~/.p10k.zsh
             if [ -n "${"\${REX_BIN_DIR:-}"}" ]; then
