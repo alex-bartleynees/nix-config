@@ -64,7 +64,7 @@ in {
     themeName = "gruvbox";
     hostName = "nixos-wsl";
     users = users;
-    additionalUserProfiles = { alexbn.profiles = [ ]; };
+    additionalUserProfiles = { alexbn.profiles = [ "work" ]; };
     stateVersion = "24.05";
     systemProfiles = [ "wsl" ];
   };
