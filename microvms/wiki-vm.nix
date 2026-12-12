@@ -29,8 +29,7 @@ in mkMicrovmSystem {
         authKeyFile = config.sops.secrets."wiki-vm/tailscale-authkey".path;
         serve = {
           enable = true;
-          services.wiki-agents.endpoints."tcp:443" =
-            "http://127.0.0.1:${
+          services.wiki-agents.endpoints."tcp:443" = "http://127.0.0.1:${
               toString
               config.home-manager.users.${username}.services.wiki-agents.port
             }";

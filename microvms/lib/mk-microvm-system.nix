@@ -20,8 +20,9 @@ let
   };
   theme = import "${paths.themes}/tokyo-night.nix" { inherit inputs pkgs; };
 
-  vmNetwork = (import "${paths.microvmsLib}/microvm-network.nix" { inherit lib; }
-    (import "${paths.microvmsLib}/microvm-vms.nix")).${hostName};
+  vmNetwork =
+    (import "${paths.microvmsLib}/microvm-network.nix" { inherit lib; }
+      (import "${paths.microvmsLib}/microvm-vms.nix")).${hostName};
 
   base = import "${paths.microvmsLib}/microvm-base.nix" {
     inherit hostName mem vcpu;

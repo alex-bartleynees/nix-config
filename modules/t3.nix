@@ -24,7 +24,8 @@
           description = "t3 server";
           after = [ "network.target" ];
           wantedBy = [ "multi-user.target" ];
-          unitConfig.RequiresMountsFor = [ config.users.users.${cfg.user}.home ];
+          unitConfig.RequiresMountsFor =
+            [ config.users.users.${cfg.user}.home ];
           path = with pkgs; [ git gh openssh ];
           environment = {
             SHELL = "${pkgs.bash}/bin/bash";

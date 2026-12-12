@@ -9,9 +9,7 @@
       (lib.mkIf (builtins.elem "agent-tools" userProfiles) {
         agent-tools.enable = true;
       })
-      (lib.mkIf config.agent-tools.enable {
-        home.packages = [ pkgs.herdr ];
-      })
+      (lib.mkIf config.agent-tools.enable { home.packages = [ pkgs.herdr ]; })
     ];
   };
 }
