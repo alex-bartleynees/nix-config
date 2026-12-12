@@ -4,8 +4,8 @@ final: prev:
   # can't see; add them to its RPATH.
   azure-mcp = prev.azure-mcp.overrideAttrs (old: {
     runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [
-      final.icu
-      final.openssl
+      (final.lib.getLib final.icu)
+      (final.lib.getLib final.openssl)
     ];
   });
 }
