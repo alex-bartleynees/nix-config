@@ -1,7 +1,16 @@
 {
-  homeConfig = { config, pkgs, lib, inputs, ... }:
-    let cfg = config.rofi;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      inputs,
+      ...
+    }:
+    let
+      cfg = config.rofi;
+    in
+    {
       options.rofi = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -21,26 +30,22 @@
         };
 
         home.file.".local/bin/powermenu" = {
-          source =
-            "${inputs.dotfiles}/configs/rofi-custom/scripts/powermenu.sh";
+          source = "${inputs.dotfiles}/configs/rofi-custom/scripts/powermenu.sh";
           executable = true;
         };
 
         home.file.".local/bin/themeselector" = {
-          source =
-            "${inputs.dotfiles}/configs/rofi-custom/scripts/themeselector.sh";
+          source = "${inputs.dotfiles}/configs/rofi-custom/scripts/themeselector.sh";
           executable = true;
         };
 
         home.file.".local/bin/wallpaper" = {
-          source =
-            "${inputs.dotfiles}/configs/rofi-custom/scripts/wallpaper.sh";
+          source = "${inputs.dotfiles}/configs/rofi-custom/scripts/wallpaper.sh";
           executable = true;
         };
 
         home.file.".local/bin/keybindings" = {
-          source =
-            "${inputs.dotfiles}/configs/rofi-custom/scripts/keybindings.sh";
+          source = "${inputs.dotfiles}/configs/rofi-custom/scripts/keybindings.sh";
           executable = true;
         };
 

@@ -14,12 +14,13 @@
     };
 
     wsl-vpnkit = {
-      url =
-        "https://github.com/sakai135/wsl-vpnkit/releases/download/v0.4.1/wsl-vpnkit.tar.gz?narHash=sha256-VXOG5AvI2snlicoGkqcgs2QTYCD9e7/i1lL7gXbAoLY%3D";
+      url = "https://github.com/sakai135/wsl-vpnkit/releases/download/v0.4.1/wsl-vpnkit.tar.gz?narHash=sha256-VXOG5AvI2snlicoGkqcgs2QTYCD9e7/i1lL7gXbAoLY%3D";
       flake = false;
     };
 
-    vscode-server = { url = "github:nix-community/nixos-vscode-server"; };
+    vscode-server = {
+      url = "github:nix-community/nixos-vscode-server";
+    };
 
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
@@ -110,7 +111,8 @@
     };
   };
 
-  outputs = inputs:
+  outputs =
+    inputs:
     let
       inherit (inputs) nixpkgs;
       lib = nixpkgs.lib;
@@ -120,26 +122,24 @@
       allHosts = import ./hosts.nix { inherit inputs; };
       standaloneHomes = import ./standalone-homes.nix { inherit inputs; };
 
-      linuxHosts =
-        lib.filterAttrs (name: config: !(config.isDarwin or false)) allHosts;
-      darwinHosts =
-        lib.filterAttrs (name: config: config.isDarwin or false) allHosts;
+      linuxHosts = lib.filterAttrs (name: config: !(config.isDarwin or false)) allHosts;
+      darwinHosts = lib.filterAttrs (name: config: config.isDarwin or false) allHosts;
 
-      microvmConfigs = lib.mapAttrs' (file: _:
-        lib.nameValuePair (lib.removeSuffix ".nix" file)
-        (import ./microvms/${file} { inherit inputs; }))
-        (lib.filterAttrs (n: t: t == "regular" && lib.hasSuffix ".nix" n)
-          (builtins.readDir ./microvms));
-    in {
-      nixosConfigurations =
-        (lib.mapAttrs (name: config: mkSystem config) linuxHosts)
-        // microvmConfigs;
+      microvmConfigs = lib.mapAttrs' (
+        file: _:
+        lib.nameValuePair (lib.removeSuffix ".nix" file) (import ./microvms/${file} { inherit inputs; })
+      ) (lib.filterAttrs (n: t: t == "regular" && lib.hasSuffix ".nix" n) (builtins.readDir ./microvms));
+    in
+    {
+      nixosConfigurations = (lib.mapAttrs (name: config: mkSystem config) linuxHosts) // microvmConfigs;
 
-      darwinConfigurations =
-        lib.mapAttrs (name: config: mkDarwinSystem config) darwinHosts;
+      darwinConfigurations = lib.mapAttrs (name: config: mkDarwinSystem config) darwinHosts;
 
       # Usage: home-manager switch --flake .#alexbn@linux
-      homeConfigurations =
-        lib.mapAttrs (name: config: mkHomeConfig config) standaloneHomes;
+      homeConfigurations = lib.mapAttrs (name: config: mkHomeConfig config) standaloneHomes;
+
+      formatter = lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (
+        system: nixpkgs.legacyPackages.${system}.nixfmt-tree
+      );
     };
 }

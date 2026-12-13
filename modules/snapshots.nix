@@ -1,12 +1,19 @@
-{ config, pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
   cfg = config.snapshots;
-  mkLimitOption = default:
+  mkLimitOption =
+    default:
     lib.mkOption {
       type = lib.types.str;
       inherit default;
     };
-in {
+in
+{
   options.snapshots = {
     enable = lib.mkEnableOption "Enable btrfs filesystem snapshots";
 

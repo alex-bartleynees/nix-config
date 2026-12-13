@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   imports = [ inputs.disko.nixosModules.disko ];
 
   disko.devices = {
@@ -32,7 +33,11 @@
               size = "100%"; # Use remaining space
               content = {
                 type = "btrfs";
-                extraArgs = [ "-f" "-L" "nixos" ];
+                extraArgs = [
+                  "-f"
+                  "-L"
+                  "nixos"
+                ];
                 subvolumes = {
                   "@" = {
                     mountpoint = "/"; # Root subvolume
@@ -43,7 +48,10 @@
                   };
                   "@home" = {
                     mountpoint = "/home";
-                    mountOptions = [ "compress=zstd" "noatime" ];
+                    mountOptions = [
+                      "compress=zstd"
+                      "noatime"
+                    ];
                   };
                   "@nix" = {
                     mountpoint = "/nix"; # Nix subvolume
@@ -55,7 +63,10 @@
                   };
                   "@snapshots" = {
                     mountpoint = "/.snapshots";
-                    mountOptions = [ "compress=zstd" "noatime" ];
+                    mountOptions = [
+                      "compress=zstd"
+                      "noatime"
+                    ];
                   };
                 };
               };
@@ -82,7 +93,10 @@
     "/mnt/media2" = {
       device = "/dev/disk/by-uuid/d74c8238-4030-4924-b4b1-0be0fd406187";
       fsType = "ext4";
-      options = [ "defaults" "noatime" ];
+      options = [
+        "defaults"
+        "noatime"
+      ];
     };
 
     # MergerFS pool combining both drives
@@ -101,14 +115,23 @@
         "dropcacheonclose=true"
         "category.create=mfs"
       ];
-      depends = [ "/mnt/media" "/mnt/media2" ];
+      depends = [
+        "/mnt/media"
+        "/mnt/media2"
+      ];
     };
   };
 
   # Ensure mergerfs pool mounts after individual drives
   systemd.services."mnt-jellyfin\\x2dpool" = {
-    after = [ "mnt-media.mount" "mnt-media2.mount" ];
-    requires = [ "mnt-media.mount" "mnt-media2.mount" ];
+    after = [
+      "mnt-media.mount"
+      "mnt-media2.mount"
+    ];
+    requires = [
+      "mnt-media.mount"
+      "mnt-media2.mount"
+    ];
   };
 
   # Create mount points and media directories with proper permissions
@@ -128,6 +151,5 @@
   ];
 
   # Ensure directories are created after the mount point exists
-  systemd.services.systemd-tmpfiles-setup.after =
-    [ "mnt-jellyfin\\x2dpool.mount" ];
+  systemd.services.systemd-tmpfiles-setup.after = [ "mnt-jellyfin\\x2dpool.mount" ];
 }

@@ -1,7 +1,21 @@
-{ hostName, ipAddress, tapId, mac, gateway ? "10.0.0.1"
-, dns ? [ "1.1.1.1" "8.8.8.8" ], mem ? 4096, vcpu ? 4, extraShares ? [ ]
-, extraVolumes ? [ ], sshHostKeysDir ? null, }:
-{ lib, pkgs, ... }: {
+{
+  hostName,
+  ipAddress,
+  tapId,
+  mac,
+  gateway ? "10.0.0.1",
+  dns ? [
+    "1.1.1.1"
+    "8.8.8.8"
+  ],
+  mem ? 4096,
+  vcpu ? 4,
+  extraShares ? [ ],
+  extraVolumes ? [ ],
+  sshHostKeysDir ? null,
+}:
+{ lib, pkgs, ... }:
+{
   networking.hostName = hostName;
 
   environment.systemPackages = [ pkgs.ghostty.terminfo ];
@@ -10,12 +24,15 @@
   profiles.base = true;
   services.openssh = {
     enable = true;
-  } // lib.optionalAttrs (sshHostKeysDir != null) {
+  }
+  // lib.optionalAttrs (sshHostKeysDir != null) {
     # Use pre-generated keys shared from the host — stays stable across reboots
-    hostKeys = [{
-      path = "/etc/ssh/host-keys/ssh_host_ed25519_key";
-      type = "ed25519";
-    }];
+    hostKeys = [
+      {
+        path = "/etc/ssh/host-keys/ssh_host_ed25519_key";
+        type = "ed25519";
+      }
+    ];
   };
 
   # writableStoreOverlay is incompatible with store optimisation
@@ -32,31 +49,40 @@
     writableStoreOverlay = "/nix/.rw-store";
 
     # /var volume — persists nix db, sops age key, service state across reboots
-    volumes = [{
-      image = "var.img";
-      mountPoint = "/var";
-      size = 40960;
-      fsType = "ext4";
-      autoCreate = true;
-    }] ++ extraVolumes;
+    volumes = [
+      {
+        image = "var.img";
+        mountPoint = "/var";
+        size = 40960;
+        fsType = "ext4";
+        autoCreate = true;
+      }
+    ]
+    ++ extraVolumes;
 
-    interfaces = [{
-      type = "tap";
-      id = tapId;
-      inherit mac;
-    }];
+    interfaces = [
+      {
+        type = "tap";
+        id = tapId;
+        inherit mac;
+      }
+    ];
 
-    shares = [{
-      proto = "virtiofs";
-      tag = "ro-store";
-      source = "/nix/store";
-      mountPoint = "/nix/.ro-store";
-    }] ++ lib.optional (sshHostKeysDir != null) {
+    shares = [
+      {
+        proto = "virtiofs";
+        tag = "ro-store";
+        source = "/nix/store";
+        mountPoint = "/nix/.ro-store";
+      }
+    ]
+    ++ lib.optional (sshHostKeysDir != null) {
       proto = "virtiofs";
       tag = "ssh-host-keys";
       source = sshHostKeysDir;
       mountPoint = "/etc/ssh/host-keys";
-    } ++ extraShares;
+    }
+    ++ extraShares;
   };
 
   networking.useNetworkd = true;

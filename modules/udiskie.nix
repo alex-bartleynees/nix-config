@@ -1,7 +1,15 @@
 {
-  homeConfig = { config, pkgs, lib, ... }:
-    let cfg = config.udiskie;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      cfg = config.udiskie;
+    in
+    {
       options.udiskie = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -12,8 +20,7 @@
         sessionTarget = lib.mkOption {
           type = lib.types.str;
           default = "graphical-session.target";
-          description =
-            "Systemd session target to bind the udiskie service to.";
+          description = "Systemd session target to bind the udiskie service to.";
         };
       };
 
@@ -33,7 +40,9 @@
             RestartSec = 1;
             TimeoutStopSec = 10;
           };
-          Install = { WantedBy = [ cfg.sessionTarget ]; };
+          Install = {
+            WantedBy = [ cfg.sessionTarget ];
+          };
         };
       };
     };

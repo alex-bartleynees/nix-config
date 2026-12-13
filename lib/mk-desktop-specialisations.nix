@@ -1,22 +1,45 @@
-{ inputs, lib, self }:
-({ baseImports, users, desktops ? [ ], additionalUserProfiles ? { }, hostConfig
+{
+  inputs,
+  lib,
+  self,
+}:
+(
+  {
+    baseImports,
+    users,
+    desktops ? [ ],
+    additionalUserProfiles ? { },
+    hostConfig,
   }:
   let
     moduleUtils = import ./module-utils.nix { inherit lib self; };
 
-    mkDesktopSpecialisation = desktop:
+    mkDesktopSpecialisation =
+      desktop:
       let
         shared = import ./system-base.nix {
-          inherit inputs self users lib additionalUserProfiles;
-          hostConfig = hostConfig // { inherit desktop; };
+          inherit
+            inputs
+            self
+            users
+            lib
+            additionalUserProfiles
+            ;
+          hostConfig = hostConfig // {
+            inherit desktop;
+          };
         };
         sharedImports = shared.getImports { additionalImports = baseImports; };
-      in {
+      in
+      {
         inheritParentConfig = false;
         configuration = {
-          imports = sharedImports
-            ++ [ (moduleUtils.extractSystemConfig desktop) ];
+          imports = sharedImports ++ [ (moduleUtils.extractSystemConfig desktop) ];
         };
       };
 
-  in { specialisation = lib.genAttrs desktops mkDesktopSpecialisation; })
+  in
+  {
+    specialisation = lib.genAttrs desktops mkDesktopSpecialisation;
+  }
+)

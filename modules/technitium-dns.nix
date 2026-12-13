@@ -1,6 +1,8 @@
 { config, lib, ... }:
-let cfg = config.technitiumDns;
-in {
+let
+  cfg = config.technitiumDns;
+in
+{
   options.technitiumDns = {
     enable = lib.mkEnableOption "Technitium DNS server";
     openFirewall = lib.mkOption {
@@ -14,7 +16,10 @@ in {
     services.technitium-dns-server = {
       enable = true;
       openFirewall = cfg.openFirewall;
-      firewallTCPPorts = [ 53 5380 ];
+      firewallTCPPorts = [
+        53
+        5380
+      ];
     };
   };
 }

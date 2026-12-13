@@ -1,4 +1,10 @@
-{ config, lib, pkgs, self, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  self,
+  ...
+}:
 let
   # Find BTRFS filesystem by label
   device = "/dev/disk/by-label/nixos";
@@ -12,37 +18,39 @@ let
   paths = import "${self}/paths.nix" self;
   rootPaths = import "${paths.lib}/root-persistence.nix" { };
 
-  pathsToKeep =
-    ''"${lib.strings.concatStringsSep " " config.impermanence.persistPaths}"'';
+  pathsToKeep = ''"${lib.strings.concatStringsSep " " config.impermanence.persistPaths}"'';
 
   # Use configured subvolumes instead of trying to extract from disko
   subvolumes = config.impermanence.subvolumes;
 
   # Function to check if a subvolume should never be reset
-  isProtectedSubvolume = name:
-    name == "@nix" || name == "@snapshots" || name == "@old_roots"
-    || lib.hasInfix ".snapshots" name;
+  isProtectedSubvolume =
+    name:
+    name == "@nix" || name == "@snapshots" || name == "@old_roots" || lib.hasInfix ".snapshots" name;
 
-  getResetSubvolumes = let
-    resetSubvols = lib.filterAttrs (name: subvol:
-      # If resetSubvolumes is empty, reset all except protected subvolumes
-      # Otherwise only reset specified subvolumes (but still protect critical ones)
-      if config.impermanence.resetSubvolumes == [ ] then
-        !isProtectedSubvolume name
-      else
-        lib.elem name config.impermanence.resetSubvolumes
-        && !isProtectedSubvolume name) subvolumes;
-  in lib.strings.concatStringsSep " "
-  (lib.mapAttrsToList (name: subvol: "${name}=${subvol.mountpoint}")
-    resetSubvols);
+  getResetSubvolumes =
+    let
+      resetSubvols = lib.filterAttrs (
+        name: subvol:
+        # If resetSubvolumes is empty, reset all except protected subvolumes
+        # Otherwise only reset specified subvolumes (but still protect critical ones)
+        if config.impermanence.resetSubvolumes == [ ] then
+          !isProtectedSubvolume name
+        else
+          lib.elem name config.impermanence.resetSubvolumes && !isProtectedSubvolume name
+      ) subvolumes;
+    in
+    lib.strings.concatStringsSep " " (
+      lib.mapAttrsToList (name: subvol: "${name}=${subvol.mountpoint}") resetSubvols
+    );
 
   subvolumeNameMountPointPairs = ''"${getResetSubvolumes}"'';
 
-in {
+in
+{
   # Define the impermanence options
   options.impermanence = {
-    enable =
-      lib.mkEnableOption "Enable BTRFS impermanence with automatic reset";
+    enable = lib.mkEnableOption "Enable BTRFS impermanence with automatic reset";
 
     persistPaths = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -53,31 +61,37 @@ in {
     resetSubvolumes = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ]; # Empty list means reset all except protected subvolumes
-      description =
-        "List of subvolume names to reset. Empty list resets all except @nix, @snapshots, and any subvolume containing '.snapshots' (which should never be reset).";
+      description = "List of subvolume names to reset. Empty list resets all except @nix, @snapshots, and any subvolume containing '.snapshots' (which should never be reset).";
     };
 
     keepOldRoots = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 2;
-      description =
-        "Number of read-only pre-reset snapshots to keep in @old_roots/<subvolume> (0 disables old root snapshots).";
+      description = "Number of read-only pre-reset snapshots to keep in @old_roots/<subvolume> (0 disables old root snapshots).";
     };
 
     subvolumes = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          mountpoint = lib.mkOption {
-            type = lib.types.str;
-            description = "Mount point for the subvolume";
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            mountpoint = lib.mkOption {
+              type = lib.types.str;
+              description = "Mount point for the subvolume";
+            };
           };
-        };
-      });
+        }
+      );
       default = { };
       example = {
-        "@home" = { mountpoint = "/home"; };
-        "@var" = { mountpoint = "/var"; };
-        "@tmp" = { mountpoint = "/tmp"; };
+        "@home" = {
+          mountpoint = "/home";
+        };
+        "@var" = {
+          mountpoint = "/var";
+        };
+        "@tmp" = {
+          mountpoint = "/tmp";
+        };
       };
       description = "Subvolumes configuration with their mount points";
     };
@@ -86,18 +100,22 @@ in {
 
   config = lib.mkIf (config.impermanence.enable && subvolumes != { }) {
     # Mark reset subvolumes as needed for boot
-    fileSystems = lib.mkMerge (let
-      resetSubvols = lib.filterAttrs (name: subvol:
-        # If resetSubvolumes is empty, reset all except protected subvolumes
-        # Otherwise only reset specified subvolumes (but still protect critical ones)
-        if config.impermanence.resetSubvolumes == [ ] then
-          !isProtectedSubvolume name
-        else
-          lib.elem name config.impermanence.resetSubvolumes
-          && !isProtectedSubvolume name) subvolumes;
-    in lib.mapAttrsToList
-    (name: subvol: { "${subvol.mountpoint}".neededForBoot = lib.mkForce true; })
-    resetSubvols);
+    fileSystems = lib.mkMerge (
+      let
+        resetSubvols = lib.filterAttrs (
+          name: subvol:
+          # If resetSubvolumes is empty, reset all except protected subvolumes
+          # Otherwise only reset specified subvolumes (but still protect critical ones)
+          if config.impermanence.resetSubvolumes == [ ] then
+            !isProtectedSubvolume name
+          else
+            lib.elem name config.impermanence.resetSubvolumes && !isProtectedSubvolume name
+        ) subvolumes;
+      in
+      lib.mapAttrsToList (name: subvol: {
+        "${subvol.mountpoint}".neededForBoot = lib.mkForce true;
+      }) resetSubvols
+    );
 
     boot.nixStoreMountOpts = [ "ro" ]; # Mount Nix store read-only
     boot.tmp.useTmpfs = true;
@@ -112,19 +130,17 @@ in {
           awk = "${pkgs.gawk}/bin/awk";
         };
         services.immutability = {
-          description =
-            "Factory resets BTRFS subvolumes. Intentionally preserved files are restored.";
+          description = "Factory resets BTRFS subvolumes. Intentionally preserved files are restored.";
           wantedBy = [ "initrd.target" ];
           requires = [ deviceDependency ];
-          after =
-            [ "systemd-cryptsetup@${luksDeviceName}.service" deviceDependency ];
+          after = [
+            "systemd-cryptsetup@${luksDeviceName}.service"
+            deviceDependency
+          ];
           before = [ "sysroot.mount" ];
           unitConfig.DefaultDependencies = "no";
           serviceConfig.Type = "oneshot";
-          scriptArgs =
-            "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep} ${
-              toString config.impermanence.keepOldRoots
-            }";
+          scriptArgs = "${device} ${snapshotsSubvolumeName} ${subvolumeNameMountPointPairs} ${pathsToKeep} ${toString config.impermanence.keepOldRoots}";
           script = ''
                           #!/bin/bash
 

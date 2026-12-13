@@ -1,5 +1,14 @@
 {
-  homeConfig = { inputs, config, lib, pkgs, osConfig, userProfiles ? [ ], ... }:
+  homeConfig =
+    {
+      inputs,
+      config,
+      lib,
+      pkgs,
+      osConfig,
+      userProfiles ? [ ],
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       cfg = config.developer;
@@ -12,10 +21,17 @@
         installPhase = "install -Dm755 $src $out/bin/skillserver-pull";
         postFixup = ''
           wrapProgram $out/bin/skillserver-pull \
-            --prefix PATH : ${lib.makeBinPath [ pkgs.curl pkgs.jq pkgs.unzip ]}
+            --prefix PATH : ${
+              lib.makeBinPath [
+                pkgs.curl
+                pkgs.jq
+                pkgs.unzip
+              ]
+            }
         '';
       };
-    in {
+    in
+    {
       options.developer = {
         enable = lib.mkEnableOption "Developer configuration";
       };
@@ -25,7 +41,9 @@
           developer.enable = true;
         })
         (lib.mkIf cfg.enable {
-          neovim = { enable = true; };
+          neovim = {
+            enable = true;
+          };
 
           shell = {
             enable = true;
@@ -38,13 +56,19 @@
             zellijTheme = theme.zellijTheme or "tokyo-night-dark";
           };
 
-          git = { enable = true; };
+          git = {
+            enable = true;
+          };
 
-          direnv = { enable = true; };
+          direnv = {
+            enable = true;
+          };
 
           services.ssh-agent.enable = true;
 
-          distrobox = { enable = pkgs.stdenv.hostPlatform.isLinux; };
+          distrobox = {
+            enable = pkgs.stdenv.hostPlatform.isLinux;
+          };
 
           claude-code = {
             enable = true;

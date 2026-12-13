@@ -1,13 +1,18 @@
 {
-  nixosConfig = { ... }: {
-    services.desktopManager.cosmic.enable = true;
-    services.displayManager.cosmic-greeter.enable = true;
-    services.desktopManager.cosmic.xwayland.enable = true;
-  };
+  nixosConfig =
+    { ... }:
+    {
+      services.desktopManager.cosmic.enable = true;
+      services.displayManager.cosmic-greeter.enable = true;
+      services.desktopManager.cosmic.xwayland.enable = true;
+    };
 
-  homeConfig = { pkgs, osConfig, ... }:
-    let theme = osConfig.myConfig.theme;
-    in {
+  homeConfig =
+    { pkgs, osConfig, ... }:
+    let
+      theme = osConfig.myConfig.theme;
+    in
+    {
       imports = [ ];
 
       obsidian = {
@@ -25,7 +30,9 @@
         themeExtensionId = theme.chromeThemeExtensionId;
       };
 
-      alacritty = { enable = true; };
+      alacritty = {
+        enable = true;
+      };
 
       home.packages = with pkgs; [
         firefox

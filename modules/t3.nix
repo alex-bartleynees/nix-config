@@ -1,7 +1,16 @@
 {
-  nixosConfig = { config, lib, pkgs, users, ... }:
-    let cfg = config.services.t3;
-    in {
+  nixosConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      users,
+      ...
+    }:
+    let
+      cfg = config.services.t3;
+    in
+    {
       options.services.t3 = {
         enable = lib.mkEnableOption "t3 server (system service)";
         user = lib.mkOption {
@@ -24,9 +33,12 @@
           description = "t3 server";
           after = [ "network.target" ];
           wantedBy = [ "multi-user.target" ];
-          unitConfig.RequiresMountsFor =
-            [ config.users.users.${cfg.user}.home ];
-          path = with pkgs; [ git gh openssh ];
+          unitConfig.RequiresMountsFor = [ config.users.users.${cfg.user}.home ];
+          path = with pkgs; [
+            git
+            gh
+            openssh
+          ];
           environment = {
             SHELL = "${pkgs.bash}/bin/bash";
             T3CODE_TELEMETRY_ENABLED = "false";
@@ -40,9 +52,17 @@
       };
     };
 
-  homeConfig = { config, lib, pkgs, ... }:
-    let cfg = config.services.t3;
-    in {
+  homeConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.services.t3;
+    in
+    {
       options.services.t3 = {
         enable = lib.mkEnableOption "t3 server (systemd --user service)";
         host = lib.mkOption {
@@ -69,7 +89,14 @@
             ExecStart = "${pkgs.t3code}/bin/t3 serve --host ${cfg.host}";
             Environment = [
               "PATH=${
-                lib.makeBinPath (with pkgs; [ git gh openssh ])
+                lib.makeBinPath (
+                  with pkgs;
+                  [
+                    git
+                    gh
+                    openssh
+                  ]
+                )
               }:/usr/bin:/bin"
               "SHELL=${pkgs.bash}/bin/bash"
               "T3CODE_TELEMETRY_ENABLED=false"
@@ -79,10 +106,11 @@
           Install.WantedBy = [ "default.target" ];
         };
 
-        home.activation.t3EnableLinger = lib.mkIf cfg.enableLinger
-          (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        home.activation.t3EnableLinger = lib.mkIf cfg.enableLinger (
+          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
             /usr/bin/sudo /usr/bin/loginctl enable-linger "$USER" || true
-          '');
+          ''
+        );
       };
     };
 }

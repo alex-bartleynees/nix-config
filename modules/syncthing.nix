@@ -1,6 +1,13 @@
-{ config, lib, pkgs, ... }:
-let cfg = config.syncthing;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.syncthing;
+in
+{
   options.syncthing = {
     enable = lib.mkEnableOption "Syncthing file synchronization";
 
@@ -26,15 +33,13 @@ in {
     dataDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/syncthing";
-      description =
-        "Default directory for synchronized folders and service data.";
+      description = "Default directory for synchronized folders and service data.";
     };
 
     configDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/syncthing";
-      description =
-        "Directory containing Syncthing's configuration and identity.";
+      description = "Directory containing Syncthing's configuration and identity.";
     };
 
     databaseDir = lib.mkOption {
@@ -47,8 +52,7 @@ in {
       address = lib.mkOption {
         type = lib.types.str;
         default = "127.0.0.1:8384";
-        description =
-          "Address and port on which the Syncthing web GUI listens.";
+        description = "Address and port on which the Syncthing web GUI listens.";
       };
 
       openFirewall = lib.mkOption {
@@ -86,15 +90,13 @@ in {
     overrideDevices = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description =
-        "Remove devices added outside the declarative configuration.";
+      description = "Remove devices added outside the declarative configuration.";
     };
 
     overrideFolders = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description =
-        "Remove folders added outside the declarative configuration.";
+      description = "Remove folders added outside the declarative configuration.";
     };
 
     settings = lib.mkOption {
@@ -124,8 +126,7 @@ in {
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "/run/secrets/syncthing/key.pem";
-        description =
-          "Private key file used to give this node a stable device ID.";
+        description = "Private key file used to give this node a stable device ID.";
       };
 
       certFile = lib.mkOption {
@@ -158,38 +159,53 @@ in {
       options = lib.mkOption {
         type = lib.types.attrsOf lib.types.anything;
         default = { };
-        description =
-          "Additional options forwarded to services.syncthing.relay.";
+        description = "Additional options forwarded to services.syncthing.relay.";
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [{
-      assertion = (cfg.identity.keyFile == null)
-        == (cfg.identity.certFile == null);
-      message =
-        "syncthing.identity.keyFile and syncthing.identity.certFile must be configured together";
-    }];
+    assertions = [
+      {
+        assertion = (cfg.identity.keyFile == null) == (cfg.identity.certFile == null);
+        message = "syncthing.identity.keyFile and syncthing.identity.certFile must be configured together";
+      }
+    ];
 
     services.syncthing = {
       enable = true;
       inherit (cfg)
-        package user group dataDir configDir openDefaultPorts overrideDevices
-        overrideFolders settings extraFlags systemService;
+        package
+        user
+        group
+        dataDir
+        configDir
+        openDefaultPorts
+        overrideDevices
+        overrideFolders
+        settings
+        extraFlags
+        systemService
+        ;
       guiAddress = cfg.gui.address;
-    } // lib.optionalAttrs (cfg.databaseDir != null) {
+    }
+    // lib.optionalAttrs (cfg.databaseDir != null) {
       inherit (cfg) databaseDir;
-    } // lib.optionalAttrs (cfg.gui.passwordFile != null) {
+    }
+    // lib.optionalAttrs (cfg.gui.passwordFile != null) {
       guiPasswordFile = cfg.gui.passwordFile;
-    } // lib.optionalAttrs (cfg.identity.keyFile != null) {
+    }
+    // lib.optionalAttrs (cfg.identity.keyFile != null) {
       key = cfg.identity.keyFile;
       cert = cfg.identity.certFile;
-    } // lib.optionalAttrs cfg.relay.enable {
-      relay = { enable = true; } // cfg.relay.options;
+    }
+    // lib.optionalAttrs cfg.relay.enable {
+      relay = {
+        enable = true;
+      }
+      // cfg.relay.options;
     };
 
-    networking.firewall.allowedTCPPorts =
-      lib.optionals cfg.gui.openFirewall [ cfg.gui.firewallPort ];
+    networking.firewall.allowedTCPPorts = lib.optionals cfg.gui.openFirewall [ cfg.gui.firewallPort ];
   };
 }

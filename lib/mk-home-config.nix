@@ -1,7 +1,13 @@
 { inputs }:
-{ system ? "x86_64-linux", username, homeDirectory ? "/home/${username}"
-, themeName ? "tokyo-night", userProfiles ? [ ], gitConfig ? { }
-, extraModules ? [ ], }:
+{
+  system ? "x86_64-linux",
+  username,
+  homeDirectory ? "/home/${username}",
+  themeName ? "tokyo-night",
+  userProfiles ? [ ],
+  gitConfig ? { },
+  extraModules ? [ ],
+}:
 let
   inherit (inputs) nixpkgs home-manager;
   self = inputs.self;
@@ -10,7 +16,9 @@ let
 
   pkgs = import nixpkgs {
     inherit system;
-    config = { allowUnfree = true; };
+    config = {
+      allowUnfree = true;
+    };
     overlays = [ (import "${self}/overlays") ];
   };
 
@@ -19,11 +27,20 @@ let
   moduleUtils = import "${paths.lib}/module-utils.nix" { inherit lib self; };
   homeModules = moduleUtils.importHomeFiles paths.modules;
 
-in home-manager.lib.homeManagerConfiguration {
+in
+home-manager.lib.homeManagerConfiguration {
   inherit pkgs;
   extraSpecialArgs = {
-    inherit inputs self username homeDirectory userProfiles;
-    myUsers.${username} = { git = gitConfig; };
+    inherit
+      inputs
+      self
+      username
+      homeDirectory
+      userProfiles
+      ;
+    myUsers.${username} = {
+      git = gitConfig;
+    };
     osConfig = {
       myConfig = {
         inherit theme;
@@ -33,14 +50,19 @@ in home-manager.lib.homeManagerConfiguration {
       };
     };
   };
-  modules = homeModules ++ [{
-    fonts.fontconfig.enable = true;
+  modules =
+    homeModules
+    ++ [
+      {
+        fonts.fontconfig.enable = true;
 
-    home.packages = [ pkgs.glibcLocales ];
-    home.sessionVariables = {
-      LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
-      LANG = lib.mkDefault "en_GB.UTF-8";
-      LC_ALL = lib.mkDefault "en_GB.UTF-8";
-    };
-  }] ++ extraModules;
+        home.packages = [ pkgs.glibcLocales ];
+        home.sessionVariables = {
+          LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
+          LANG = lib.mkDefault "en_GB.UTF-8";
+          LC_ALL = lib.mkDefault "en_GB.UTF-8";
+        };
+      }
+    ]
+    ++ extraModules;
 }

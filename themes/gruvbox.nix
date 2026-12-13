@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "gruvbox";
   wallpaper = "${inputs.dotfiles}/backgrounds/gruvbox.jpg";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark-hard.yaml";

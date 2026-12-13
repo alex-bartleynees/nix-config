@@ -1,4 +1,5 @@
-{ inputs, ... }: {
+{ inputs, ... }:
+{
   imports = [ inputs.disko.nixosModules.disko ];
 
   disko.devices = {
@@ -24,7 +25,9 @@
               content = {
                 type = "luks";
                 name = "crypted-swap";
-                settings = { allowDiscards = true; };
+                settings = {
+                  allowDiscards = true;
+                };
                 content = {
                   type = "swap";
                   discardPolicy = "both";
@@ -38,10 +41,16 @@
               content = {
                 type = "luks";
                 name = "crypted";
-                settings = { allowDiscards = true; };
+                settings = {
+                  allowDiscards = true;
+                };
                 content = {
                   type = "btrfs";
-                  extraArgs = [ "-f" "-L" "nixos" ];
+                  extraArgs = [
+                    "-f"
+                    "-L"
+                    "nixos"
+                  ];
                   subvolumes = {
                     "@" = {
                       mountpoint = "/"; # Root subvolume
@@ -52,7 +61,10 @@
                     };
                     "@home" = {
                       mountpoint = "/home";
-                      mountOptions = [ "compress=zstd" "noatime" ];
+                      mountOptions = [
+                        "compress=zstd"
+                        "noatime"
+                      ];
                     };
                     "@nix" = {
                       mountpoint = "/nix"; # Nix subvolume
@@ -64,7 +76,10 @@
                     };
                     "@snapshots" = {
                       mountpoint = "/.snapshots";
-                      mountOptions = [ "compress=zstd" "noatime" ];
+                      mountOptions = [
+                        "compress=zstd"
+                        "noatime"
+                      ];
                     };
                   };
                 };

@@ -1,10 +1,18 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.backup;
 
   backupScript = pkgs.writeShellApplication {
     name = "restic-backup";
-    runtimeInputs = with pkgs; [ restic coreutils ];
+    runtimeInputs = with pkgs; [
+      restic
+      coreutils
+    ];
     text = ''
       set -euo pipefail
 
@@ -66,10 +74,7 @@ let
 
       # Define exclusion patterns from configuration
       exclude_patterns=(
-        ${
-          lib.concatMapStringsSep "\n        " (pattern: ''"${pattern}"'')
-          cfg.excludePatterns
-        }
+        ${lib.concatMapStringsSep "\n        " (pattern: ''"${pattern}"'') cfg.excludePatterns}
       )
 
       # Build exclude arguments
@@ -110,11 +115,7 @@ let
       fi
 
       # Prune old backups
-      log "Pruning old backups (keeping last ${
-        toString cfg.retention.daily
-      } daily, ${toString cfg.retention.weekly} weekly, ${
-        toString cfg.retention.monthly
-      } monthly)..."
+      log "Pruning old backups (keeping last ${toString cfg.retention.daily} daily, ${toString cfg.retention.weekly} weekly, ${toString cfg.retention.monthly} monthly)..."
       if restic forget \
           --keep-daily ${toString cfg.retention.daily} \
           --keep-weekly ${toString cfg.retention.weekly} \
@@ -144,7 +145,8 @@ let
       log "Backup script completed successfully!"
     '';
   };
-in {
+in
+{
   options.backup = {
     enable = lib.mkEnableOption "backup system configuration";
 
@@ -164,7 +166,10 @@ in {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = "List of paths to backup";
-      example = [ "/home/user/Documents" "/var/lib/docker/volumes" ];
+      example = [
+        "/home/user/Documents"
+        "/var/lib/docker/volumes"
+      ];
     };
 
     excludePatterns = lib.mkOption {
@@ -191,8 +196,7 @@ in {
       serverPath = lib.mkOption {
         type = lib.types.str;
         default = "backup/server-address";
-        description =
-          "SOPS secret path for full restic repository URL (e.g., s3:s3.us-west-002.backblazeb2.com/bucket-name)";
+        description = "SOPS secret path for full restic repository URL (e.g., s3:s3.us-west-002.backblazeb2.com/bucket-name)";
       };
 
       keyIdPath = lib.mkOption {
@@ -227,8 +231,7 @@ in {
       path = lib.mkOption {
         type = lib.types.str;
         default = "/srv/restic-repo";
-        description =
-          "Repository path on the backup server (deprecated - use server-address secret for full repository URL)";
+        description = "Repository path on the backup server (deprecated - use server-address secret for full repository URL)";
       };
     };
 
@@ -349,7 +352,11 @@ in {
         PrivateTmp = true;
         ProtectHome = "read-only";
         ProtectSystem = "strict";
-        ReadWritePaths = [ "/var/lib/${cfg.user}" "/tmp" "/var/log" ];
+        ReadWritePaths = [
+          "/var/lib/${cfg.user}"
+          "/tmp"
+          "/var/log"
+        ];
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectControlGroups = true;
@@ -369,14 +376,10 @@ in {
         # Enable repository check on Sundays
         RESTIC_CHECK = lib.boolToString cfg.enableIntegrityCheck;
         # Load secrets file paths as environment variables
-        RESTIC_PASSWORD_FILE =
-          config.sops.secrets."${cfg.secrets.passwordPath}".path;
-        RESTIC_REPOSITORY_FILE =
-          config.sops.secrets."${cfg.secrets.serverPath}".path;
-        AWS_ACCESS_KEY_ID_FILE =
-          config.sops.secrets."${cfg.secrets.keyIdPath}".path;
-        AWS_SECRET_ACCESS_KEY_FILE =
-          config.sops.secrets."${cfg.secrets.accessKeyPath}".path;
+        RESTIC_PASSWORD_FILE = config.sops.secrets."${cfg.secrets.passwordPath}".path;
+        RESTIC_REPOSITORY_FILE = config.sops.secrets."${cfg.secrets.serverPath}".path;
+        AWS_ACCESS_KEY_ID_FILE = config.sops.secrets."${cfg.secrets.keyIdPath}".path;
+        AWS_SECRET_ACCESS_KEY_FILE = config.sops.secrets."${cfg.secrets.accessKeyPath}".path;
       };
     };
 
@@ -424,16 +427,10 @@ in {
         fi
 
         # Source the same secrets as the backup service
-        restic_password_file="${
-          config.sops.secrets."${cfg.secrets.passwordPath}".path
-        }"
-        restic_repository_file="${
-          config.sops.secrets."${cfg.secrets.serverPath}".path
-        }"
+        restic_password_file="${config.sops.secrets."${cfg.secrets.passwordPath}".path}"
+        restic_repository_file="${config.sops.secrets."${cfg.secrets.serverPath}".path}"
         aws_key_id_file="${config.sops.secrets."${cfg.secrets.keyIdPath}".path}"
-        aws_secret_key_file="${
-          config.sops.secrets."${cfg.secrets.accessKeyPath}".path
-        }"
+        aws_secret_key_file="${config.sops.secrets."${cfg.secrets.accessKeyPath}".path}"
 
         if [ ! -f "$restic_password_file" ] || [ ! -f "$restic_repository_file" ] || [ ! -f "$aws_key_id_file" ] || [ ! -f "$aws_secret_key_file" ]; then
             echo "Error: Secret files not found. Make sure backup service is configured."

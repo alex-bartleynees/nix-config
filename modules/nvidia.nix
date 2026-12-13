@@ -1,15 +1,19 @@
 { config, lib, ... }:
-let cfg = config.nvidia;
-in {
+let
+  cfg = config.nvidia;
+in
+{
   options.nvidia = {
     enable = lib.mkEnableOption "NVIDIA GPU support";
 
     prime = {
-      enable = lib.mkEnableOption
-        "NVIDIA PRIME (for hybrid graphics with integrated GPU)";
+      enable = lib.mkEnableOption "NVIDIA PRIME (for hybrid graphics with integrated GPU)";
 
       mode = lib.mkOption {
-        type = lib.types.enum [ "offload" "sync" ];
+        type = lib.types.enum [
+          "offload"
+          "sync"
+        ];
         default = "offload";
         description = ''
           PRIME mode: "offload" for on-demand switching, "sync" for always-on NVIDIA with better performance.
@@ -21,16 +25,14 @@ in {
         type = lib.types.str;
         default = "";
         example = "PCI:17:0:0";
-        description =
-          "Bus ID for AMD integrated GPU (use 'lspci | grep VGA' to find)";
+        description = "Bus ID for AMD integrated GPU (use 'lspci | grep VGA' to find)";
       };
 
       intelBusId = lib.mkOption {
         type = lib.types.str;
         default = "";
         example = "PCI:0:2:0";
-        description =
-          "Bus ID for Intel integrated GPU (use 'lspci | grep VGA' to find)";
+        description = "Bus ID for Intel integrated GPU (use 'lspci | grep VGA' to find)";
       };
 
       nvidiaBusId = lib.mkOption {
@@ -58,8 +60,7 @@ in {
         modesetting.enable = true;
         powerManagement.enable = true;
         # Finegrained power management only works with PRIME offload mode
-        powerManagement.finegrained = cfg.prime.enable && cfg.prime.mode
-          == "offload";
+        powerManagement.finegrained = cfg.prime.enable && cfg.prime.mode == "offload";
         open = true;
         nvidiaSettings = true;
         package = config.boot.kernelPackages.nvidiaPackages.stable;
@@ -79,13 +80,15 @@ in {
 
       environment.sessionVariables = {
         EGL_PLATFORM = "wayland";
-      } // lib.optionalAttrs (!cfg.prime.enable || cfg.prime.mode == "sync") {
+      }
+      // lib.optionalAttrs (!cfg.prime.enable || cfg.prime.mode == "sync") {
         __GLX_VENDOR_LIBRARY_NAME = "nvidia";
       };
 
       systemd.services.greetd.environment = {
         EGL_PLATFORM = "wayland";
-      } // lib.optionalAttrs (!cfg.prime.enable || cfg.prime.mode == "sync") {
+      }
+      // lib.optionalAttrs (!cfg.prime.enable || cfg.prime.mode == "sync") {
         __GLX_VENDOR_LIBRARY_NAME = "nvidia";
       };
     })
@@ -95,8 +98,7 @@ in {
       hardware.nvidia.prime = lib.mkMerge [
         # Common PRIME settings
         {
-          nvidiaBusId =
-            lib.mkIf (cfg.prime.nvidiaBusId != "") cfg.prime.nvidiaBusId;
+          nvidiaBusId = lib.mkIf (cfg.prime.nvidiaBusId != "") cfg.prime.nvidiaBusId;
         }
 
         # AMD integrated GPU configuration

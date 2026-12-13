@@ -1,6 +1,14 @@
-{ config, inputs, lib, self, ... }:
-let cfg = config.microvmHost;
-in {
+{
+  config,
+  inputs,
+  lib,
+  self,
+  ...
+}:
+let
+  cfg = config.microvmHost;
+in
+{
   imports = [ inputs.microvm.nixosModules.host ];
 
   options.microvmHost = {
@@ -14,16 +22,18 @@ in {
 
     vms = lib.mkOption {
       description = "MicroVMs to host, keyed by name.";
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          tapId = lib.mkOption { type = lib.types.str; };
-          gateway = lib.mkOption { type = lib.types.str; };
-          autostart = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            tapId = lib.mkOption { type = lib.types.str; };
+            gateway = lib.mkOption { type = lib.types.str; };
+            autostart = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+            };
           };
-        };
-      });
+        }
+      );
       default = { };
     };
   };
@@ -37,16 +47,19 @@ in {
         inherit (vm) autostart;
       }) cfg.vms;
 
-      networking.interfaces = lib.mapAttrs' (name: vm:
+      networking.interfaces = lib.mapAttrs' (
+        name: vm:
         lib.nameValuePair vm.tapId {
-          ipv4.addresses = [{
-            address = vm.gateway;
-            prefixLength = 24;
-          }];
-        }) cfg.vms;
+          ipv4.addresses = [
+            {
+              address = vm.gateway;
+              prefixLength = 24;
+            }
+          ];
+        }
+      ) cfg.vms;
 
-      networking.networkmanager.unmanaged =
-        lib.mapAttrsToList (name: vm: vm.tapId) cfg.vms;
+      networking.networkmanager.unmanaged = lib.mapAttrsToList (name: vm: vm.tapId) cfg.vms;
 
       networking.nat = {
         enable = true;

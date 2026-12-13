@@ -1,7 +1,15 @@
-{ config, lib, pkgs, inputs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
 
-let cfg = config.stylixTheming;
-in {
+let
+  cfg = config.stylixTheming;
+in
+{
   imports = [ inputs.stylix.nixosModules.stylix ];
 
   options.stylixTheming = {
@@ -14,7 +22,10 @@ in {
     };
 
     polarity = lib.mkOption {
-      type = lib.types.enum [ "light" "dark" ];
+      type = lib.types.enum [
+        "light"
+        "dark"
+      ];
       default = "dark";
       description = "Theme polarity (light or dark).";
     };
@@ -83,7 +94,9 @@ in {
     stylix.base16Scheme = cfg.base16Scheme;
     stylix.opacity = cfg.opacity;
     stylix.cursor = cfg.cursor;
-    stylix.fonts = cfg.fonts // { sizes = cfg.fontSizes; };
+    stylix.fonts = cfg.fonts // {
+      sizes = cfg.fontSizes;
+    };
     stylix.targets.chromium.enable = false;
   };
 }

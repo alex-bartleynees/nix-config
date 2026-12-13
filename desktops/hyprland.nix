@@ -1,37 +1,48 @@
 {
-  nixosConfig = { pkgs, ... }: {
-    imports = [ ./common/wayland.nix ];
-    programs.hyprland = {
-      enable = true;
-      withUWSM = false;
-      xwayland.enable = true;
+  nixosConfig =
+    { pkgs, ... }:
+    {
+      imports = [ ./common/wayland.nix ];
+      programs.hyprland = {
+        enable = true;
+        withUWSM = false;
+        xwayland.enable = true;
+      };
+
+      xdg.portal = {
+        enable = true;
+        wlr.enable = true;
+        extraPortals = with pkgs; [
+          xdg-desktop-portal-hyprland
+          xdg-desktop-portal-gtk
+        ];
+      };
+
+      environment.sessionVariables = {
+        XDG_CURRENT_DESKTOP = "Hyprland";
+        XDG_SESSION_DESKTOP = "Hyprland";
+      };
+
+      environment.systemPackages = with pkgs; [ hyprutils ];
+
+      displayManager = {
+        enable = true;
+        autoLogin = {
+          enable = true;
+        };
+      };
+
+      system.nixos.tags = [ "hyprland" ];
     };
 
-    xdg.portal = {
-      enable = true;
-      wlr.enable = true;
-      extraPortals = with pkgs; [
-        xdg-desktop-portal-hyprland
-        xdg-desktop-portal-gtk
-      ];
-    };
-
-    environment.sessionVariables = {
-      XDG_CURRENT_DESKTOP = "Hyprland";
-      XDG_SESSION_DESKTOP = "Hyprland";
-    };
-
-    environment.systemPackages = with pkgs; [ hyprutils ];
-
-    displayManager = {
-      enable = true;
-      autoLogin = { enable = true; };
-    };
-
-    system.nixos.tags = [ "hyprland" ];
-  };
-
-  homeConfig = { pkgs, config, lib, osConfig, ... }:
+  homeConfig =
+    {
+      pkgs,
+      config,
+      lib,
+      osConfig,
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       monitors = osConfig.myConfig.monitors;
@@ -41,30 +52,26 @@
       hexToRgb = hex: "rgb(${builtins.substring 1 6 hex})";
 
       primaryMonitors = builtins.filter (m: m.primary) monitors;
-      primaryMonitor =
-        if primaryMonitors != [ ] then builtins.head primaryMonitors else null;
+      primaryMonitor = if primaryMonitors != [ ] then builtins.head primaryMonitors else null;
       secondaryMonitors = builtins.filter (m: !m.primary) monitors;
       hasSecondary = secondaryMonitors != [ ];
-      secondaryMonitor = if hasSecondary then
-        builtins.head secondaryMonitors
-      else
-        primaryMonitor;
+      secondaryMonitor = if hasSecondary then builtins.head secondaryMonitors else primaryMonitor;
 
-      toRef = m:
-        if m.description != "" then "desc:${m.description}" else m.name;
+      toRef = m: if m.description != "" then "desc:${m.description}" else m.name;
 
-      toMonitorSpec = m:
+      toMonitorSpec =
+        m:
         {
           output = toRef m;
-          mode = "${toString m.width}x${toString m.height}@${
-              toString (builtins.floor m.refresh)
-            }";
+          mode = "${toString m.width}x${toString m.height}@${toString (builtins.floor m.refresh)}";
           position = "${toString m.x}x${toString m.y}";
           scale = m.scale;
-        } // lib.optionalAttrs m.vrr { vrr = 1; }
+        }
+        // lib.optionalAttrs m.vrr { vrr = 1; }
         // lib.optionalAttrs (m.transform != 0) {
           transform = (360 - m.transform) / 90;
-        } // lib.optionalAttrs m.hdr {
+        }
+        // lib.optionalAttrs m.hdr {
           bitdepth = 10;
           cm = "auto";
           sdr_min_luminance = 5.0e-3;
@@ -75,47 +82,74 @@
 
       virtualDisplay = osConfig.gaming.streaming.virtualDisplay or null;
 
-      generatedMonitors = (if monitors != [ ] then
-        map toMonitorSpec monitors
-      else [{
-        output = "";
-        mode = "preferred";
-        position = "auto";
-        scale = 1;
-      }]) ++ lib.optional (virtualDisplay != null) {
-        output = virtualDisplay;
-        disabled = true;
-      };
+      generatedMonitors =
+        (
+          if monitors != [ ] then
+            map toMonitorSpec monitors
+          else
+            [
+              {
+                output = "";
+                mode = "preferred";
+                position = "auto";
+                scale = 1;
+              }
+            ]
+        )
+        ++ lib.optional (virtualDisplay != null) {
+          output = virtualDisplay;
+          disabled = true;
+        };
 
-      generatedWorkspaces = (if monitors == [ ] || primaryMonitor == null then
-        [ ]
-      else
-        let
-          primaryRef = toRef primaryMonitor;
-          secondaryRef =
-            if hasSecondary then toRef secondaryMonitor else primaryRef;
-          primaryWS = builtins.genList (i:
-            let ws = i + 1;
-            in {
-              workspace = toString ws;
-              monitor = primaryRef;
-            } // lib.optionalAttrs (ws == 1) { default = true; }) 5;
-          secondaryWS = builtins.genList (i:
-            let ws = i + 6;
-            in {
-              workspace = toString ws;
-              monitor = secondaryRef;
-              layout_opts = { direction = "down"; };
-            } // lib.optionalAttrs (ws == 6) { default = true; }) 5;
-        in if hasSecondary then
-          primaryWS ++ secondaryWS
-        else
-          builtins.genList (i:
-            let ws = i + 1;
-            in {
-              workspace = toString ws;
-              monitor = primaryRef;
-            } // lib.optionalAttrs (ws == 1) { default = true; }) 10)
+      generatedWorkspaces =
+        (
+          if monitors == [ ] || primaryMonitor == null then
+            [ ]
+          else
+            let
+              primaryRef = toRef primaryMonitor;
+              secondaryRef = if hasSecondary then toRef secondaryMonitor else primaryRef;
+              primaryWS = builtins.genList (
+                i:
+                let
+                  ws = i + 1;
+                in
+                {
+                  workspace = toString ws;
+                  monitor = primaryRef;
+                }
+                // lib.optionalAttrs (ws == 1) { default = true; }
+              ) 5;
+              secondaryWS = builtins.genList (
+                i:
+                let
+                  ws = i + 6;
+                in
+                {
+                  workspace = toString ws;
+                  monitor = secondaryRef;
+                  layout_opts = {
+                    direction = "down";
+                  };
+                }
+                // lib.optionalAttrs (ws == 6) { default = true; }
+              ) 5;
+            in
+            if hasSecondary then
+              primaryWS ++ secondaryWS
+            else
+              builtins.genList (
+                i:
+                let
+                  ws = i + 1;
+                in
+                {
+                  workspace = toString ws;
+                  monitor = primaryRef;
+                }
+                // lib.optionalAttrs (ws == 1) { default = true; }
+              ) 10
+        )
         ++ lib.optional (virtualDisplay != null) {
           workspace = "name:gaming";
           monitor = virtualDisplay;
@@ -128,34 +162,47 @@
       browser = "brave";
       lock = "hyprlock";
 
-      mkBind = keys: action: { _args = [ keys (lua action) ]; };
-      mkBindOpts = keys: action: opts: { _args = [ keys (lua action) opts ]; };
+      mkBind = keys: action: {
+        _args = [
+          keys
+          (lua action)
+        ];
+      };
+      mkBindOpts = keys: action: opts: {
+        _args = [
+          keys
+          (lua action)
+          opts
+        ];
+      };
       mkExec = cmd: "hl.dsp.exec_cmd(${lib.generators.toLua { } cmd})";
-      mkLayoutBind = keys: layout:
+      mkLayoutBind =
+        keys: layout:
         mkBind keys ''
           function()
             hl.config({ general = { layout = "${layout}" } })
             hl.exec_cmd("${pkgs.procps}/bin/pkill -RTMIN+8 waybar")
           end'';
 
-      workspaceBinds = lib.concatMap (i:
-        let key = toString (if i == 10 then 0 else i);
-        in [
-          (mkBind "${mod} + ${key}"
-            "hl.dsp.focus({ workspace = ${toString i} })")
-          (mkBind "${mod} + SHIFT + ${key}"
-            "hl.dsp.window.move({ workspace = ${toString i} })")
-        ]) (lib.range 1 10);
-    in {
+      workspaceBinds = lib.concatMap (
+        i:
+        let
+          key = toString (if i == 10 then 0 else i);
+        in
+        [
+          (mkBind "${mod} + ${key}" "hl.dsp.focus({ workspace = ${toString i} })")
+          (mkBind "${mod} + SHIFT + ${key}" "hl.dsp.window.move({ workspace = ${toString i} })")
+        ]
+      ) (lib.range 1 10);
+    in
+    {
       imports = [ ./common/linux-desktop.nix ];
 
       hypridle = {
         enable = true;
         wallpaper = background;
-        displayOffCommand =
-          "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
-        displayOnCommand =
-          "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
+        displayOffCommand = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+        displayOnCommand = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
       };
 
       waybar.sessionTarget = "hyprland-session.target";
@@ -189,8 +236,18 @@
 
           # Environment variables
           env = [
-            { _args = [ "XCURSOR_SIZE" "24" ]; }
-            { _args = [ "HYPRCURSOR_SIZE" "24" ]; }
+            {
+              _args = [
+                "XCURSOR_SIZE"
+                "24"
+              ];
+            }
+            {
+              _args = [
+                "HYPRCURSOR_SIZE"
+                "24"
+              ];
+            }
           ];
 
           # Core compositor configuration
@@ -212,12 +269,18 @@
               rounding = 5;
               active_opacity = 1.0;
               inactive_opacity = 1.0;
-              blur = { enabled = false; };
+              blur = {
+                enabled = false;
+              };
             };
 
-            animations = { enabled = true; };
+            animations = {
+              enabled = true;
+            };
 
-            dwindle = { preserve_split = true; };
+            dwindle = {
+              preserve_split = true;
+            };
 
             scrolling = {
               fullscreen_on_one_column = true;
@@ -259,7 +322,9 @@
             input = {
               kb_layout = "us";
               follow_mouse = 1;
-              touchpad = { natural_scroll = true; };
+              touchpad = {
+                natural_scroll = true;
+              };
               sensitivity = 0;
             };
 
@@ -271,9 +336,13 @@
               vrr = 1;
             };
 
-            cursor = { no_hardware_cursors = true; };
+            cursor = {
+              no_hardware_cursors = true;
+            };
 
-            xwayland = { force_zero_scaling = true; };
+            xwayland = {
+              force_zero_scaling = true;
+            };
           };
 
           # Animation curves (ported from MangoWC)
@@ -283,7 +352,16 @@
                 "mangoSmooth"
                 {
                   type = "bezier";
-                  points = [ [ 0.46 1.0 ] [ 0.29 1.0 ] ];
+                  points = [
+                    [
+                      0.46
+                      1.0
+                    ]
+                    [
+                      0.29
+                      1.0
+                    ]
+                  ];
                 }
               ];
             }
@@ -292,7 +370,16 @@
                 "mangoClose"
                 {
                   type = "bezier";
-                  points = [ [ 8.0e-2 0.92 ] [ 0.0 1.0 ] ];
+                  points = [
+                    [
+                      8.0e-2
+                      0.92
+                    ]
+                    [
+                      0.0
+                      1.0
+                    ]
+                  ];
                 }
               ];
             }
@@ -301,7 +388,16 @@
                 "linear"
                 {
                   type = "bezier";
-                  points = [ [ 0.0 0.0 ] [ 1.0 1.0 ] ];
+                  points = [
+                    [
+                      0.0
+                      0.0
+                    ]
+                    [
+                      1.0
+                      1.0
+                    ]
+                  ];
                 }
               ];
             }
@@ -401,16 +497,18 @@
           ];
 
           # Lifecycle hooks (autostart)
-          on = [{
-            _args = [
-              "hyprland.start"
-              (lua ''
-                function()
-                  hl.exec_cmd("nm-applet")
-                  hl.exec_cmd("blueman-applet")
-                end'')
-            ];
-          }];
+          on = [
+            {
+              _args = [
+                "hyprland.start"
+                (lua ''
+                  function()
+                    hl.exec_cmd("nm-applet")
+                    hl.exec_cmd("blueman-applet")
+                  end'')
+              ];
+            }
+          ];
 
           # Key bindings
           bind = [
@@ -419,20 +517,16 @@
             (mkBind "${mod} + T" (mkExec terminal))
             (mkBind "${mod} + B" (mkExec browser))
             (mkBind "${mod} + C" (mkExec "code"))
-            (mkBind "${mod} + D" (mkExec
-              "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"))
-            (mkBind "${mod} + SHIFT + P"
-              (mkExec "$HOME/.local/bin/powermenu powermenu-${theme.name}"))
-            (mkBind "${mod} + SHIFT + T"
-              (mkExec "$HOME/.local/bin/themeselector powermenu-${theme.name}"))
-            (mkBind "${mod} + SHIFT + W"
-              (mkExec "$HOME/.local/bin/wallpaper ${theme.name}"))
-            (mkBind "${mod} + I"
-              (mkExec "$HOME/.local/bin/keybindings ${theme.name}"))
+            (mkBind "${mod} + D" (
+              mkExec "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi"
+            ))
+            (mkBind "${mod} + SHIFT + P" (mkExec "$HOME/.local/bin/powermenu powermenu-${theme.name}"))
+            (mkBind "${mod} + SHIFT + T" (mkExec "$HOME/.local/bin/themeselector powermenu-${theme.name}"))
+            (mkBind "${mod} + SHIFT + W" (mkExec "$HOME/.local/bin/wallpaper ${theme.name}"))
+            (mkBind "${mod} + I" (mkExec "$HOME/.local/bin/keybindings ${theme.name}"))
             (mkBind "${mod} + space" (mkExec "vicinae toggle"))
             (mkBind "${mod} + F" "hl.dsp.window.fullscreen()")
-            (mkBind "${mod} + SHIFT + space"
-              ''hl.dsp.window.float({ action = "toggle" })'')
+            (mkBind "${mod} + SHIFT + space" ''hl.dsp.window.float({ action = "toggle" })'')
             (mkBind "${mod} + P" (mkExec ''grim -g "$(slurp -d)" - | wl-copy''))
 
             # Focus movement (Vi keys)
@@ -448,25 +542,19 @@
             (mkBind "${mod} + down" ''hl.dsp.focus({ direction = "down" })'')
 
             # Move windows (Vi keys)
-            (mkBind "${mod} + SHIFT + H"
-              ''hl.dsp.window.move({ direction = "left" })'')
-            (mkBind "${mod} + SHIFT + L"
-              ''hl.dsp.window.move({ direction = "right" })'')
-            (mkBind "${mod} + SHIFT + K"
-              ''hl.dsp.window.move({ direction = "up" })'')
-            (mkBind "${mod} + SHIFT + J"
-              ''hl.dsp.window.move({ direction = "down" })'')
+            (mkBind "${mod} + SHIFT + H" ''hl.dsp.window.move({ direction = "left" })'')
+            (mkBind "${mod} + SHIFT + L" ''hl.dsp.window.move({ direction = "right" })'')
+            (mkBind "${mod} + SHIFT + K" ''hl.dsp.window.move({ direction = "up" })'')
+            (mkBind "${mod} + SHIFT + J" ''hl.dsp.window.move({ direction = "down" })'')
 
             # Move windows (Arrow keys)
-            (mkBind "${mod} + SHIFT + left"
-              ''hl.dsp.window.move({ direction = "left" })'')
-            (mkBind "${mod} + SHIFT + right"
-              ''hl.dsp.window.move({ direction = "right" })'')
-            (mkBind "${mod} + SHIFT + up"
-              ''hl.dsp.window.move({ direction = "up" })'')
-            (mkBind "${mod} + SHIFT + down"
-              ''hl.dsp.window.move({ direction = "down" })'')
-          ] ++ workspaceBinds ++ [
+            (mkBind "${mod} + SHIFT + left" ''hl.dsp.window.move({ direction = "left" })'')
+            (mkBind "${mod} + SHIFT + right" ''hl.dsp.window.move({ direction = "right" })'')
+            (mkBind "${mod} + SHIFT + up" ''hl.dsp.window.move({ direction = "up" })'')
+            (mkBind "${mod} + SHIFT + down" ''hl.dsp.window.move({ direction = "down" })'')
+          ]
+          ++ workspaceBinds
+          ++ [
             # Layout switching
             (mkBind "${mod} + R" ''
               function()
@@ -495,10 +583,8 @@
             (mkBind "${mod} + SHIFT + comma" ''hl.dsp.layout("swapcol l")'')
             (mkBind "${mod} + equal" ''hl.dsp.layout("colresize +0.1")'')
             (mkBind "${mod} + minus" ''hl.dsp.layout("colresize -0.1")'')
-            (mkBind "${mod} + SHIFT + equal"
-              ''hl.dsp.layout("colresize +conf")'')
-            (mkBind "${mod} + SHIFT + minus"
-              ''hl.dsp.layout("colresize -conf")'')
+            (mkBind "${mod} + SHIFT + equal" ''hl.dsp.layout("colresize +conf")'')
+            (mkBind "${mod} + SHIFT + minus" ''hl.dsp.layout("colresize -conf")'')
             (mkBind "${mod} + Y" ''hl.dsp.layout("fit active")'')
             (mkBind "${mod} + SHIFT + Y" ''hl.dsp.layout("togglefit")'')
             (mkBind "${mod} + O" ''hl.dsp.layout("promote")'')
@@ -516,8 +602,7 @@
             (mkBind "${mod} + SHIFT + E" "hl.dsp.exit()")
 
             # Scratchpad
-            (mkBind "${mod} + CTRL + SHIFT + minus"
-              ''hl.dsp.window.move({ workspace = "special" })'')
+            (mkBind "${mod} + CTRL + SHIFT + minus" ''hl.dsp.window.move({ workspace = "special" })'')
             (mkBind "${mod} + CTRL + minus" "hl.dsp.workspace.toggle_special()")
 
             # Lock and display control
@@ -549,35 +634,30 @@
             (mkBind "mouse_left" ''hl.dsp.layout("move -col")'')
 
             # Function keys
-            (mkBindOpts "XF86AudioRaiseVolume"
-              (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+") {
-                locked = true;
-                repeating = true;
-              })
-            (mkBindOpts "XF86AudioLowerVolume"
-              (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-") {
-                locked = true;
-                repeating = true;
-              })
+            (mkBindOpts "XF86AudioRaiseVolume" (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+") {
+              locked = true;
+              repeating = true;
+            })
+            (mkBindOpts "XF86AudioLowerVolume" (mkExec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-") {
+              locked = true;
+              repeating = true;
+            })
             (mkBindOpts "XF86MonBrightnessUp" (mkExec "brightnessctl set +5%") {
               locked = true;
               repeating = true;
             })
-            (mkBindOpts "XF86MonBrightnessDown"
-              (mkExec "brightnessctl set 5%-") {
-                locked = true;
-                repeating = true;
-              })
+            (mkBindOpts "XF86MonBrightnessDown" (mkExec "brightnessctl set 5%-") {
+              locked = true;
+              repeating = true;
+            })
 
             # Special keys
-            (mkBindOpts "XF86AudioMute"
-              (mkExec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") {
-                locked = true;
-              })
-            (mkBindOpts "XF86AudioMicMute"
-              (mkExec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") {
-                locked = true;
-              })
+            (mkBindOpts "XF86AudioMute" (mkExec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") {
+              locked = true;
+            })
+            (mkBindOpts "XF86AudioMicMute" (mkExec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") {
+              locked = true;
+            })
 
             # Mouse bindings
             (mkBindOpts "${mod} + mouse:272" "hl.dsp.window.drag()" {
@@ -627,8 +707,7 @@
             }
             {
               name = "bitwarden-extension-title";
-              match.title =
-                "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+              match.title = "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
               float = true;
               center = true;
               size = "400 600";
@@ -637,38 +716,30 @@
         };
 
         submaps.resize.settings.bind = [
-          (mkBindOpts "h"
-            "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "l"
-            "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "k"
-            "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "j"
-            "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "left"
-            "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "right"
-            "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "up"
-            "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
-              repeating = true;
-            })
-          (mkBindOpts "down"
-            "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
-              repeating = true;
-            })
+          (mkBindOpts "h" "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "l" "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "k" "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "j" "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "left" "hl.dsp.window.resize({ x = -20, y = 0, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "right" "hl.dsp.window.resize({ x = 20, y = 0, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "up" "hl.dsp.window.resize({ x = 0, y = -20, relative = true })" {
+            repeating = true;
+          })
+          (mkBindOpts "down" "hl.dsp.window.resize({ x = 0, y = 20, relative = true })" {
+            repeating = true;
+          })
           (mkBind "escape" ''hl.dsp.submap("reset")'')
           (mkBind "return" ''hl.dsp.submap("reset")'')
         ];

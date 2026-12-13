@@ -1,7 +1,10 @@
 {
-  homeConfig = { config, lib, ... }:
-    let cfg = config.direnv;
-    in {
+  homeConfig =
+    { config, lib, ... }:
+    let
+      cfg = config.direnv;
+    in
+    {
       options.direnv = {
         enable = lib.mkOption {
           type = lib.types.bool;

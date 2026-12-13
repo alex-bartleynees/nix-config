@@ -1,7 +1,15 @@
 {
-  homeConfig = { config, pkgs, lib, ... }:
-    let cfg = config.vicinae;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      cfg = config.vicinae;
+    in
+    {
       options.vicinae = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -12,8 +20,7 @@
         sessionTarget = lib.mkOption {
           type = lib.types.str;
           default = "graphical-session.target";
-          description =
-            "Systemd user target to bind the vicinae server service to.";
+          description = "Systemd user target to bind the vicinae server service to.";
         };
       };
 
@@ -34,7 +41,9 @@
             RestartSec = 1;
             TimeoutStopSec = 10;
           };
-          Install = { WantedBy = [ cfg.sessionTarget ]; };
+          Install = {
+            WantedBy = [ cfg.sessionTarget ];
+          };
         };
       };
     };

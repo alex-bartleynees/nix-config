@@ -1,4 +1,5 @@
-{ ... }: {
+{ ... }:
+{
   rootPersistPaths = [
     # System critical paths
     "/etc/sops"

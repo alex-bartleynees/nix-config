@@ -1,5 +1,11 @@
 {
-  homeConfig = { config, pkgs, lib, ... }:
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
     let
       cfg = config.alacritty;
 
@@ -9,7 +15,8 @@
         rev = "95a7d695605863ede5b7430eb80d9e80f5f504bc";
         sha256 = "sha256-D37MQtNS20ESny5UhW1u6ELo9czP4l+q0S8neH7Wdbc=";
       };
-    in {
+    in
+    {
       options.alacritty = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -47,21 +54,33 @@
           enable = true;
 
           settings = lib.recursiveUpdate {
-            env = { TERM = "xterm-256color"; };
+            env = {
+              TERM = "xterm-256color";
+            };
 
-            window = { opacity = cfg.opacity; };
+            window = {
+              opacity = cfg.opacity;
+            };
 
             font = {
               normal = {
                 family = lib.mkDefault cfg.fontFamily;
                 style = "Regular";
               };
-              bold = { style = "Bold"; };
-              italic = { style = "Italic"; };
-              bold_italic = { style = "Bold Italic"; };
+              bold = {
+                style = "Bold";
+              };
+              italic = {
+                style = "Italic";
+              };
+              bold_italic = {
+                style = "Bold Italic";
+              };
             };
 
-            selection = { save_to_clipboard = true; };
+            selection = {
+              save_to_clipboard = true;
+            };
 
             general.import = [ "${alacritty-theme}/themes/${cfg.theme}.toml" ];
           } cfg.extraSettings;

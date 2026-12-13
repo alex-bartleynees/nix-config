@@ -1,7 +1,17 @@
 {
-  homeConfig = { config, pkgs, lib, myUsers, username, ... }:
-    let cfg = config.git;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      myUsers,
+      username,
+      ...
+    }:
+    let
+      cfg = config.git;
+    in
+    {
       options.git = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -56,15 +66,22 @@
 
               core = {
                 editor = cfg.editor;
-                whitespace =
-                  "fix,-indent-with-non-tab,trailing-space,cr-at-eol";
-              } // (lib.optionalAttrs cfg.enableDelta { pager = "delta"; });
+                whitespace = "fix,-indent-with-non-tab,trailing-space,cr-at-eol";
+              }
+              // (lib.optionalAttrs cfg.enableDelta { pager = "delta"; });
 
-              diff = { tool = cfg.diffTool; };
+              diff = {
+                tool = cfg.diffTool;
+              };
 
-              difftool = { prompt = false; };
-            } // (lib.optionalAttrs cfg.enableRebasePull {
-              pull = { rebase = true; };
+              difftool = {
+                prompt = false;
+              };
+            }
+            // (lib.optionalAttrs cfg.enableRebasePull {
+              pull = {
+                rebase = true;
+              };
             });
           }
           (lib.mkIf (cfg.enableUserConfig && myUsers.${username} ? git) {

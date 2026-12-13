@@ -1,9 +1,15 @@
-{ config, lib, pkgs, ... }:
-let cfg = config.monitoring;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.monitoring;
+in
+{
   options.monitoring = {
-    enable =
-      lib.mkEnableOption "Loki + Promtail + Grafana journal monitoring stack";
+    enable = lib.mkEnableOption "Loki + Promtail + Grafana journal monitoring stack";
 
     grafana = {
       port = lib.mkOption {
@@ -27,8 +33,7 @@ in {
     };
 
     prometheus = {
-      enable =
-        lib.mkEnableOption "Prometheus + node_exporter with systemd collector";
+      enable = lib.mkEnableOption "Prometheus + node_exporter with systemd collector";
       port = lib.mkOption {
         type = lib.types.port;
         default = 9090;
@@ -61,14 +66,16 @@ in {
           };
         };
 
-        schema_config.configs = [{
-          from = "2024-01-01";
-          store = "tsdb";
-          object_store = "filesystem";
-          schema = "v13";
-          index.prefix = "index_";
-          index.period = "24h";
-        }];
+        schema_config.configs = [
+          {
+            from = "2024-01-01";
+            store = "tsdb";
+            object_store = "filesystem";
+            schema = "v13";
+            index.prefix = "index_";
+            index.period = "24h";
+          }
+        ];
 
         limits_config = {
           reject_old_samples = true;
@@ -140,9 +147,12 @@ in {
     };
     users.groups.alloy = { };
 
-    impermanence.persistPaths =
-      [ "/var/lib/loki" "/var/lib/alloy" "/var/lib/grafana" ]
-      ++ lib.optionals cfg.prometheus.enable [ "/var/lib/prometheus2" ];
+    impermanence.persistPaths = [
+      "/var/lib/loki"
+      "/var/lib/alloy"
+      "/var/lib/grafana"
+    ]
+    ++ lib.optionals cfg.prometheus.enable [ "/var/lib/prometheus2" ];
 
     services.grafana = {
       enable = true;
@@ -154,35 +164,43 @@ in {
         };
         security = {
           admin_user = "admin";
-          secret_key =
-            "$__file{${config.sops.secrets."grafana/secret_key".path}}";
+          secret_key = "$__file{${config.sops.secrets."grafana/secret_key".path}}";
         };
       };
 
       provision = {
         enable = true;
-        datasources.settings.datasources = [{
-          name = "Loki";
-          type = "loki";
-          url = "http://localhost:${toString cfg.loki.port}";
-          isDefault = true;
-        }] ++ lib.optionals cfg.prometheus.enable [{
-          name = "Prometheus";
-          type = "prometheus";
-          url = "http://localhost:${toString cfg.prometheus.port}";
-        }];
+        datasources.settings.datasources = [
+          {
+            name = "Loki";
+            type = "loki";
+            url = "http://localhost:${toString cfg.loki.port}";
+            isDefault = true;
+          }
+        ]
+        ++ lib.optionals cfg.prometheus.enable [
+          {
+            name = "Prometheus";
+            type = "prometheus";
+            url = "http://localhost:${toString cfg.prometheus.port}";
+          }
+        ];
       };
     };
 
     services.prometheus = lib.mkIf cfg.prometheus.enable {
       enable = true;
       port = cfg.prometheus.port;
-      scrapeConfigs = [{
-        job_name = "node";
-        static_configs = [{
-          targets = [ "localhost:${toString cfg.prometheus.nodeExporterPort}" ];
-        }];
-      }];
+      scrapeConfigs = [
+        {
+          job_name = "node";
+          static_configs = [
+            {
+              targets = [ "localhost:${toString cfg.prometheus.nodeExporterPort}" ];
+            }
+          ];
+        }
+      ];
       exporters.node = {
         enable = true;
         port = cfg.prometheus.nodeExporterPort;
@@ -190,7 +208,6 @@ in {
       };
     };
 
-    networking.firewall.allowedTCPPorts =
-      lib.mkIf cfg.grafana.openFirewall [ cfg.grafana.port ];
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.grafana.openFirewall [ cfg.grafana.port ];
   };
 }

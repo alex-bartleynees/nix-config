@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.silentBoot;
   monitors = config.myConfig.monitors or [ ];
@@ -8,14 +13,14 @@ let
       builtins.ceil primaryMonitor.scale
     else
       null;
-in {
+in
+{
   options.silentBoot = {
     enable = lib.mkEnableOption "Enable silent boot";
     deviceScale = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = defaultDeviceScale;
-      description =
-        "Integer HiDPI scale factor for Plymouth (DeviceScale in plymouthd.conf). Defaults to ceiling of the primary monitor's scale when > 1.";
+      description = "Integer HiDPI scale factor for Plymouth (DeviceScale in plymouthd.conf). Defaults to ceiling of the primary monitor's scale when > 1.";
     };
   };
   config = lib.mkIf cfg.enable {
@@ -33,13 +38,12 @@ in {
       plymouth.enable = true;
       plymouth.extraConfig = ''
         DeviceTimeout=2
-      '' + lib.optionalString (cfg.deviceScale != null) ''
+      ''
+      + lib.optionalString (cfg.deviceScale != null) ''
         DeviceScale=${toString cfg.deviceScale}
       '';
-      plymouth.font =
-        "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
-      plymouth.logo =
-        "${pkgs.nixos-icons}/share/icons/hicolor/128x128/apps/nix-snowflake.png";
+      plymouth.font = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono/JetBrainsMonoNerdFont-Regular.ttf";
+      plymouth.logo = "${pkgs.nixos-icons}/share/icons/hicolor/128x128/apps/nix-snowflake.png";
     };
 
     # Suppress uwsm startup chatter on TTY1 (still logged to journald)

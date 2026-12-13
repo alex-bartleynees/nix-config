@@ -1,5 +1,14 @@
-{ inputs, self, users, theme, desktop, hostName, stateVersion
-, additionalUserProfiles ? { }, isDarwin ? true, }:
+{
+  inputs,
+  self,
+  users,
+  theme,
+  desktop,
+  hostName,
+  stateVersion,
+  additionalUserProfiles ? { },
+  isDarwin ? true,
+}:
 let
   paths = import "${self}/paths.nix" self;
 
@@ -29,18 +38,25 @@ let
       networking.hostName = hostName;
       system.stateVersion = stateVersion;
     }
-  ] ++ userModules;
+  ]
+  ++ userModules;
 
-  homeManagerImports = map (user:
+  homeManagerImports = map (
+    user:
     import ./home-manager.nix {
       inherit inputs self additionalUserProfiles;
       username = user.username;
       homeDirectory = user.homeDirectory;
       sharedModules = [ inputs.mac-app-util.homeManagerModules.default ];
       extraModules = darwinHomeModules;
-    }) users;
+    }
+  ) users;
 
-in {
-  getImports = { additionalImports ? [ ], }:
+in
+{
+  getImports =
+    {
+      additionalImports ? [ ],
+    }:
     baseImports ++ homeManagerImports ++ additionalImports;
 }

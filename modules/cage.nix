@@ -1,6 +1,14 @@
-{ config, lib, pkgs, users, ... }:
-let cfg = config.cage;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  users,
+  ...
+}:
+let
+  cfg = config.cage;
+in
+{
   options.cage = {
     enable = lib.mkEnableOption "Cage Wayland kiosk configuration";
 
@@ -35,20 +43,15 @@ in {
       settings = lib.mkMerge [
         {
           default_session = {
-            command = "${pkgs.cage}/bin/cage ${
-                lib.concatStringsSep " " cfg.cageArgs
-              } -- ${cfg.application}";
+            command = "${pkgs.cage}/bin/cage ${lib.concatStringsSep " " cfg.cageArgs} -- ${cfg.application}";
           };
         }
-        (lib.mkIf (cfg.enableAutoLogin && cfg.user != null
-          && builtins.length users == 1) {
-            initial_session = {
-              command = "${pkgs.cage}/bin/cage ${
-                  lib.concatStringsSep " " cfg.cageArgs
-                } -- ${cfg.application}";
-              user = cfg.user;
-            };
-          })
+        (lib.mkIf (cfg.enableAutoLogin && cfg.user != null && builtins.length users == 1) {
+          initial_session = {
+            command = "${pkgs.cage}/bin/cage ${lib.concatStringsSep " " cfg.cageArgs} -- ${cfg.application}";
+            user = cfg.user;
+          };
+        })
       ];
     };
   };

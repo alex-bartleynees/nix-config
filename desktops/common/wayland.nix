@@ -1,4 +1,5 @@
-{ pkgs, ... }: {
+{ pkgs, ... }:
+{
   # Common Wayland session variables shared across desktop environments
   environment.sessionVariables = {
     # Enable Wayland support for Chromium/Electron apps

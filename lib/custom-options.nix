@@ -1,27 +1,29 @@
-{ lib, ... }: {
+{ lib, ... }:
+{
   options.myUsers = lib.mkOption {
-    type = lib.types.attrsOf (lib.types.submodule {
-      options = {
-        git = lib.mkOption {
-          type = lib.types.attrs;
-          default = { };
+    type = lib.types.attrsOf (
+      lib.types.submodule {
+        options = {
+          git = lib.mkOption {
+            type = lib.types.attrs;
+            default = { };
+          };
+          persistPaths = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+          };
+          needsPasswordSecret = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+          };
+          profiles = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "List of user profiles (e.g. 'work', 'personal'). Auto enables corresponding modules";
+          };
         };
-        persistPaths = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-        };
-        needsPasswordSecret = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-        };
-        profiles = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          description =
-            "List of user profiles (e.g. 'work', 'personal'). Auto enables corresponding modules";
-        };
-      };
-    });
+      }
+    );
     default = { };
   };
 

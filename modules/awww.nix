@@ -1,7 +1,15 @@
 {
-  homeConfig = { config, pkgs, lib, ... }:
-    let cfg = config.awww;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      cfg = config.awww;
+    in
+    {
       options.awww = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -38,7 +46,9 @@
             RestartSec = 1;
             TimeoutStopSec = 10;
           };
-          Install = { WantedBy = [ cfg.sessionTarget ]; };
+          Install = {
+            WantedBy = [ cfg.sessionTarget ];
+          };
         };
 
         systemd.user.services.awww-wallpaper = lib.mkIf (cfg.wallpaper != "") {
@@ -53,7 +63,9 @@
             ExecStart = "${pkgs.awww}/bin/awww img ${cfg.wallpaper}";
             RemainAfterExit = true;
           };
-          Install = { WantedBy = [ "awww-daemon.service" ]; };
+          Install = {
+            WantedBy = [ "awww-daemon.service" ];
+          };
         };
       };
     };

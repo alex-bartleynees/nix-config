@@ -1,7 +1,20 @@
-{ lib, inputs, self, users, additionalUserProfiles ? { }, hostConfig }:
+{
+  lib,
+  inputs,
+  self,
+  users,
+  additionalUserProfiles ? { },
+  hostConfig,
+}:
 let
   inherit (hostConfig)
-    theme desktop monitors hostName stateVersion systemProfiles;
+    theme
+    desktop
+    monitors
+    hostName
+    stateVersion
+    systemProfiles
+    ;
 
   paths = import "${self}/paths.nix" self;
   moduleUtils = import ./module-utils.nix { inherit lib self; };
@@ -15,21 +28,37 @@ let
     ./locale.nix
     inputs.home-manager.nixosModules.home-manager
     {
-      myConfig = { inherit theme desktop monitors systemProfiles; };
+      myConfig = {
+        inherit
+          theme
+          desktop
+          monitors
+          systemProfiles
+          ;
+      };
       networking.hostName = hostName;
       system.stateVersion = stateVersion;
       nixpkgs.overlays = lib.mkAfter [ (import "${self}/overlays") ];
     }
-  ] ++ coreModules ++ profileModules ++ userModules;
+  ]
+  ++ coreModules
+  ++ profileModules
+  ++ userModules;
 
-  homeManagerImports = map (user:
+  homeManagerImports = map (
+    user:
     import ./home-manager.nix {
       inherit inputs self additionalUserProfiles;
       username = user.username;
       homeDirectory = user.homeDirectory;
-    }) users;
+    }
+  ) users;
 
-in {
-  getImports = { additionalImports ? [ ], }:
+in
+{
+  getImports =
+    {
+      additionalImports ? [ ],
+    }:
     baseImports ++ homeManagerImports ++ additionalImports;
 }

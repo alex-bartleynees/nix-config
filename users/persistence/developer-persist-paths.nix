@@ -1,4 +1,5 @@
-{ username, ... }: {
+{ username, ... }:
+{
   commonPersistPaths = [
     # Development tools
     "/home/${username}/.config/JetBrains" # Rider settings and projects

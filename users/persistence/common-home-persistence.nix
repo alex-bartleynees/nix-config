@@ -1,4 +1,5 @@
-{ username, ... }: {
+{ username, ... }:
+{
   commonHomePersistPaths = [
     # User SSH keys
     "/home/${username}/.ssh"

@@ -1,6 +1,13 @@
-{ config, lib, pkgs, ... }:
-let cfg = config.voyager;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.voyager;
+in
+{
   options.voyager = {
     enable = lib.mkEnableOption "ZSA Voyager keyboard support";
   };

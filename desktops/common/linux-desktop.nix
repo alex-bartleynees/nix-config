@@ -1,8 +1,14 @@
-{ pkgs, lib, osConfig, ... }:
+{
+  pkgs,
+  lib,
+  osConfig,
+  ...
+}:
 let
   theme = osConfig.myConfig.theme;
   desktop = osConfig.myConfig.desktop;
-in {
+in
+{
   imports = [ ];
 
   waybar = {
@@ -10,7 +16,9 @@ in {
     desktop = desktop;
   };
 
-  rofi = { enable = true; };
+  rofi = {
+    enable = true;
+  };
 
   obsidian = {
     enable = true;
@@ -37,7 +45,9 @@ in {
     themeExtensionId = theme.chromeThemeExtensionId;
   };
 
-  alacritty = { enable = true; };
+  alacritty = {
+    enable = true;
+  };
 
   home.packages = with pkgs; [
     firefox
@@ -80,11 +90,12 @@ in {
       Wants = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
     };
-    Install = { WantedBy = [ "graphical-session.target" ]; };
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
     Service = {
       Type = "simple";
-      ExecStart =
-        "${pkgs.mate-polkit}/libexec/polkit-mate-authentication-agent-1";
+      ExecStart = "${pkgs.mate-polkit}/libexec/polkit-mate-authentication-agent-1";
       Restart = "on-failure";
       RestartSec = 1;
       TimeoutStopSec = 10;

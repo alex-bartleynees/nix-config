@@ -1,24 +1,33 @@
-{ config, pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
   username = "alexbn";
-  sshKey =
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFKxSGAbg6Dw8DqxiPGikz9ZoXDBI6YvV80L5B1NsQ72 alexbartleynees@gmail.com";
-  commonHomePaths =
-    import ./persistence/common-home-persistence.nix { inherit username; };
-  developerPaths =
-    import ./persistence/developer-persist-paths.nix { inherit username; };
-in {
+  sshKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFKxSGAbg6Dw8DqxiPGikz9ZoXDBI6YvV80L5B1NsQ72 alexbartleynees@gmail.com";
+  commonHomePaths = import ./persistence/common-home-persistence.nix { inherit username; };
+  developerPaths = import ./persistence/developer-persist-paths.nix { inherit username; };
+in
+{
   users = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     users.${username} = {
       isNormalUser = true;
       shell = pkgs.zsh;
       description = username;
       openssh.authorizedKeys.keys = [ sshKey ];
-      extraGroups =
-        [ "networkmanager" "wheel" "docker" "i2c" "plugdev" "video" "render" ];
+      extraGroups = [
+        "networkmanager"
+        "wheel"
+        "docker"
+        "i2c"
+        "plugdev"
+        "video"
+        "render"
+      ];
       packages = with pkgs; [ ];
-      initialHashedPassword =
-        "$6$fj6v7DyFbiqBDSSi$3M6vGFcbI2rxhKwAU49FDhWeA6ZKZKMPRuTtWkZMkrECXko9goxJje94.drywOXZSV4Sv7GFecTX1c06qOxTV/";
+      initialHashedPassword = "$6$fj6v7DyFbiqBDSSi$3M6vGFcbI2rxhKwAU49FDhWeA6ZKZKMPRuTtWkZMkrECXko9goxJje94.drywOXZSV4Sv7GFecTX1c06qOxTV/";
       hashedPasswordFile = config.sops.secrets."passwords/${username}".path;
     };
   };
@@ -29,8 +38,7 @@ in {
       userEmail = "alexbartleynees@gmail.com";
       workEmail = "alexander.nees@valocityglobal.com";
     };
-    persistPaths = commonHomePaths.commonHomePersistPaths
-      ++ developerPaths.commonPersistPaths;
+    persistPaths = commonHomePaths.commonHomePersistPaths ++ developerPaths.commonPersistPaths;
     needsPasswordSecret = true;
     profiles = [ "developer" ];
   };

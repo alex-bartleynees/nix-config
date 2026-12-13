@@ -1,7 +1,15 @@
 {
-  homeConfig = { config, pkgs, lib, ... }:
-    let cfg = config.ghostty;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
+    let
+      cfg = config.ghostty;
+    in
+    {
       options.ghostty = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -35,10 +43,9 @@
       };
 
       config = lib.mkIf cfg.enable {
-        home.packages = with pkgs;
-          [
-            (if pkgs.stdenv.hostPlatform.isDarwin then ghostty-bin else ghostty)
-          ];
+        home.packages = with pkgs; [
+          (if pkgs.stdenv.hostPlatform.isDarwin then ghostty-bin else ghostty)
+        ];
 
         home.file.".config/ghostty/config".text = ''
           background-opacity=${toString cfg.backgroundOpacity}

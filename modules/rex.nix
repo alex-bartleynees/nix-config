@@ -1,9 +1,18 @@
 {
-  nixosConfig = { config, inputs, lib, pkgs, users, ... }:
+  nixosConfig =
+    {
+      config,
+      inputs,
+      lib,
+      pkgs,
+      users,
+      ...
+    }:
     let
       cfg = config.rex;
       primaryUser = builtins.head cfg.users;
-    in {
+    in
+    {
       imports = [ inputs.rex.nixosModules.default ];
 
       options.rex = {
@@ -14,7 +23,10 @@
         };
         principals = lib.mkOption {
           type = lib.types.listOf lib.types.str;
-          default = [ "tailscale:tag:full-access" "tailscale:tag:rex-access" ];
+          default = [
+            "tailscale:tag:full-access"
+            "tailscale:tag:rex-access"
+          ];
         };
         tailscaleServe = {
           enable = lib.mkOption {
@@ -39,7 +51,9 @@
       };
 
       config = lib.mkIf cfg.enable {
-        users.users = lib.genAttrs cfg.users (_: { linger = true; });
+        users.users = lib.genAttrs cfg.users (_: {
+          linger = true;
+        });
 
         services.rex.loginServer = {
           enable = true;
@@ -47,9 +61,10 @@
             enable = cfg.tailscaleServe.enable;
             httpsPort = cfg.tailscaleServe.httpsPort;
           };
-          extraListen = lib.optional cfg.tailnetListener.enable
-            "tailnet://:${toString cfg.tailnetListener.port}";
-          accounts = lib.genAttrs cfg.users (_: { inherit (cfg) principals; });
+          extraListen = lib.optional cfg.tailnetListener.enable "tailnet://:${toString cfg.tailnetListener.port}";
+          accounts = lib.genAttrs cfg.users (_: {
+            inherit (cfg) principals;
+          });
           defaults = lib.genAttrs cfg.principals (_: primaryUser);
         };
 
@@ -58,29 +73,36 @@
 
         # tailscaled reports ready before tailscale0 has an assigned tailnet IP,
         # so wait briefly for a tailnet address before starting rex-login-server.
-        systemd.services.rex-login-server =
-          lib.mkIf cfg.tailnetListener.enable {
-            serviceConfig.ExecStartPre =
-              pkgs.writeShellScript "rex-wait-for-tailnet" ''
-                for _ in $(seq 1 60); do
-                  if ${pkgs.tailscale}/bin/tailscale ip -4 >/dev/null 2>&1; then
-                    exit 0
-                  fi
-                  sleep 0.5
-                done
-              '';
-          };
+        systemd.services.rex-login-server = lib.mkIf cfg.tailnetListener.enable {
+          serviceConfig.ExecStartPre = pkgs.writeShellScript "rex-wait-for-tailnet" ''
+            for _ in $(seq 1 60); do
+              if ${pkgs.tailscale}/bin/tailscale ip -4 >/dev/null 2>&1; then
+                exit 0
+              fi
+              sleep 0.5
+            done
+          '';
+        };
       };
     };
 
-  homeConfig = { config, inputs, lib, pkgs, username, osConfig ? { }
-    , userProfiles ? [ ], ... }:
+  homeConfig =
+    {
+      config,
+      inputs,
+      lib,
+      pkgs,
+      username,
+      osConfig ? { },
+      userProfiles ? [ ],
+      ...
+    }:
     let
       cfg = config.rex;
       osRex = osConfig.rex or { };
-      osRexEnabled = (osRex.enable or false)
-        && builtins.elem username (osRex.users or [ username ]);
-    in {
+      osRexEnabled = (osRex.enable or false) && builtins.elem username (osRex.users or [ username ]);
+    in
+    {
       imports = [ inputs.rex.homeManagerModules.default ];
 
       options.rex = {
@@ -128,24 +150,22 @@
 
           services.rex = {
             enable = true;
-            extraListen = lib.optional cfg.tailnetListener.enable
-              "tailnet://:${toString cfg.tailnetListener.port}";
-            extraArgs = lib.optional (cfg.tailnetListener.enable
-              && cfg.tailnetListener.allowIdentified)
-              "--tailnet-allow-identified";
+            extraListen = lib.optional cfg.tailnetListener.enable "tailnet://:${toString cfg.tailnetListener.port}";
+            extraArgs = lib.optional (
+              cfg.tailnetListener.enable && cfg.tailnetListener.allowIdentified
+            ) "--tailnet-allow-identified";
             tailscale = {
               enable = cfg.tailscale.enable;
               hostname = cfg.tailscale.hostname;
-              allowTailnetMembers = cfg.tailscale.enable
-                && cfg.tailscale.allowTailnetMembers;
+              allowTailnetMembers = cfg.tailscale.enable && cfg.tailscale.allowTailnetMembers;
             };
           };
 
-          home.activation.rexEnableLinger = lib.mkIf cfg.enableLinger
-            (lib.hm.dag.entryBetween [ "rexLingerNotice" ]
-              [ "writeBoundary" ] ''
-                /usr/bin/sudo /usr/bin/loginctl enable-linger "$USER" || true
-              '');
+          home.activation.rexEnableLinger = lib.mkIf cfg.enableLinger (
+            lib.hm.dag.entryBetween [ "rexLingerNotice" ] [ "writeBoundary" ] ''
+              /usr/bin/sudo /usr/bin/loginctl enable-linger "$USER" || true
+            ''
+          );
         })
       ];
     };

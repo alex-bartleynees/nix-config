@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "everforest";
   wallpaper = "${inputs.dotfiles}/backgrounds/fog_forest_2.jpg";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/everforest.yaml";

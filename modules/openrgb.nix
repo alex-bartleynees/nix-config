@@ -1,10 +1,19 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.rgb;
 
   no-rgb = pkgs.writeShellApplication {
     name = "no-rgb";
-    runtimeInputs = [ pkgs.openrgb pkgs.coreutils pkgs.gnugrep ];
+    runtimeInputs = [
+      pkgs.openrgb
+      pkgs.coreutils
+      pkgs.gnugrep
+    ];
     text = ''
       prev=0
       for _ in {1..30}; do
@@ -25,12 +34,16 @@ let
     "hybrid-sleep.target"
     "suspend-then-hibernate.target"
   ];
-in {
+in
+{
   options.rgb = {
     enable = lib.mkEnableOption "OpenRGB support";
 
     motherboard = lib.mkOption {
-      type = lib.types.enum [ "amd" "intel" ];
+      type = lib.types.enum [
+        "amd"
+        "intel"
+      ];
       default = "amd";
       description = "Motherboard type for OpenRGB (amd, intel)";
     };
@@ -44,8 +57,7 @@ in {
     ramSupport = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description =
-        "Relax ACPI resource checks so i2c-piix4 can claim the SMBus used by RGB RAM.";
+      description = "Relax ACPI resource checks so i2c-piix4 can claim the SMBus used by RGB RAM.";
     };
 
     turnOffOnBoot = lib.mkOption {
@@ -62,14 +74,12 @@ in {
     };
 
     # BIOS claims the SMBus range in ACPI, which blocks i2c-piix4 without this
-    boot.kernelParams =
-      lib.mkIf cfg.ramSupport [ "acpi_enforce_resources=lax" ];
+    boot.kernelParams = lib.mkIf cfg.ramSupport [ "acpi_enforce_resources=lax" ];
 
     environment.systemPackages = [ pkgs.openrgb-with-all-plugins ];
 
     systemd.services.openrgb = {
-      serviceConfig.ExecStart = lib.mkForce
-        "${pkgs.openrgb}/bin/openrgb --server --server-port 6742 --profile ${cfg.profile}";
+      serviceConfig.ExecStart = lib.mkForce "${pkgs.openrgb}/bin/openrgb --server --server-port 6742 --profile ${cfg.profile}";
     };
 
     systemd.services.no-rgb = lib.mkIf cfg.turnOffOnBoot {

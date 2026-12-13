@@ -1,42 +1,63 @@
 {
-  darwinConfig = { pkgs, self, users, ... }: {
-    programs.zsh.enable = true;
+  darwinConfig =
+    {
+      pkgs,
+      self,
+      users,
+      ...
+    }:
+    {
+      programs.zsh.enable = true;
 
-    nix = {
-      settings = { experimental-features = [ "nix-command" "flakes" ]; };
-      optimise.automatic = true;
-      gc = {
-        automatic = true;
-        interval = {
-          Weekday = 0;
-          Hour = 3;
-          Minute = 15;
+      nix = {
+        settings = {
+          experimental-features = [
+            "nix-command"
+            "flakes"
+          ];
         };
-        options = "--delete-older-than 7d";
+        optimise.automatic = true;
+        gc = {
+          automatic = true;
+          interval = {
+            Weekday = 0;
+            Hour = 3;
+            Minute = 15;
+          };
+          options = "--delete-older-than 7d";
+        };
       };
+
+      environment.systemPackages = with pkgs; [
+        vim
+        git
+      ];
+      environment.shells = [ pkgs.zsh ];
+
+      system.configurationRevision = self.rev or self.dirtyRev or null;
+
+      users.users = builtins.listToAttrs (
+        map (user: {
+          name = user.username;
+          value = {
+            home = user.homeDirectory;
+            shell = pkgs.zsh;
+          };
+        }) users
+      );
+
+      services.tailscale.enable = true;
+
+      nixpkgs.hostPlatform = "aarch64-darwin";
     };
 
-    environment.systemPackages = with pkgs; [ vim git ];
-    environment.shells = [ pkgs.zsh ];
-
-    system.configurationRevision = self.rev or self.dirtyRev or null;
-
-    users.users = builtins.listToAttrs (map (user: {
-      name = user.username;
-      value = {
-        home = user.homeDirectory;
-        shell = pkgs.zsh;
-      };
-    }) users);
-
-    services.tailscale.enable = true;
-
-    nixpkgs.hostPlatform = "aarch64-darwin";
-  };
-
-  homeConfig = { pkgs, lib, ... }:
+  homeConfig =
+    { pkgs, lib, ... }:
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-      home.packages = with pkgs; [ aerospace tailscale ];
+      home.packages = with pkgs; [
+        aerospace
+        tailscale
+      ];
 
       vscode.enable = true;
 
@@ -46,7 +67,9 @@
         windowDecoration = true;
       };
 
-      brave = { enable = true; };
+      brave = {
+        enable = true;
+      };
 
       home.file = {
         ".config/aerospace/aerospace.toml".text = ''

@@ -1,72 +1,92 @@
 {
-  nixosConfig = { pkgs, lib, ... }: {
-    imports = [ ./common/wayland.nix ];
+  nixosConfig =
+    { pkgs, lib, ... }:
+    {
+      imports = [ ./common/wayland.nix ];
 
-    programs.niri = {
-      enable = true;
-      useNautilus = false;
-    };
-
-    environment.systemPackages = with pkgs; [ xwayland-satellite uwsm ];
-
-    programs.uwsm = {
-      enable = true;
-      waylandCompositors.niri = {
-        binPath = "/run/current-system/sw/bin/niri";
-        prettyName = "Niri";
-        comment = "Niri compositor with UWSM";
+      programs.niri = {
+        enable = true;
+        useNautilus = false;
       };
-    };
 
-    xdg.portal = {
-      enable = true;
-      extraPortals =
-        [ pkgs.xdg-desktop-portal-gtk pkgs.xdg-desktop-portal-gnome ];
-      config = {
-        niri = {
-          default = lib.mkForce [ "gnome" "gtk" ];
-          "org.freedesktop.impl.portal.FileChooser" = lib.mkForce [ "gtk" ];
-          "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
-          "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
+      environment.systemPackages = with pkgs; [
+        xwayland-satellite
+        uwsm
+      ];
+
+      programs.uwsm = {
+        enable = true;
+        waylandCompositors.niri = {
+          binPath = "/run/current-system/sw/bin/niri";
+          prettyName = "Niri";
+          comment = "Niri compositor with UWSM";
         };
       };
-      xdgOpenUsePortal = true;
-    };
 
-    environment.sessionVariables = {
-      XDG_CURRENT_DESKTOP = "niri";
-      XDG_SESSION_DESKTOP = "niri";
-      XDG_SESSION_TYPE = "wayland";
-    };
-
-    displayManager = {
-      enable = true;
-      autoLogin = {
+      xdg.portal = {
         enable = true;
-        command =
-          "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- ${pkgs.niri}/bin/niri";
+        extraPortals = [
+          pkgs.xdg-desktop-portal-gtk
+          pkgs.xdg-desktop-portal-gnome
+        ];
+        config = {
+          niri = {
+            default = lib.mkForce [
+              "gnome"
+              "gtk"
+            ];
+            "org.freedesktop.impl.portal.FileChooser" = lib.mkForce [ "gtk" ];
+            "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
+            "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
+          };
+        };
+        xdgOpenUsePortal = true;
       };
+
+      environment.sessionVariables = {
+        XDG_CURRENT_DESKTOP = "niri";
+        XDG_SESSION_DESKTOP = "niri";
+        XDG_SESSION_TYPE = "wayland";
+      };
+
+      displayManager = {
+        enable = true;
+        autoLogin = {
+          enable = true;
+          command = "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- ${pkgs.niri}/bin/niri";
+        };
+      };
+
+      system.nixos.tags = [ "niri" ];
     };
 
-    system.nixos.tags = [ "niri" ];
-  };
-
-  homeConfig = { pkgs, config, lib, osConfig, ... }:
+  homeConfig =
+    {
+      pkgs,
+      config,
+      lib,
+      osConfig,
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       monitors = osConfig.myConfig.monitors;
       colors = theme.themeColors;
       background = theme.wallpaper;
-      sh = cmd: [ "sh" "-c" cmd ];
-    in {
+      sh = cmd: [
+        "sh"
+        "-c"
+        cmd
+      ];
+    in
+    {
       imports = [ ./common/linux-desktop.nix ];
 
       # Enable hypridle with theme wallpaper
       hypridle = {
         enable = true;
         wallpaper = background;
-        displayOffCommand =
-          "${pkgs.niri}/bin/niri msg action power-off-monitors";
+        displayOffCommand = "${pkgs.niri}/bin/niri msg action power-off-monitors";
         displayOnCommand = "${pkgs.niri}/bin/niri msg action power-on-monitors";
       };
 
@@ -122,8 +142,7 @@
             border = {
               width = 3;
               active-color = "#${builtins.substring 1 6 colors.active_border}";
-              inactive-color =
-                "#${builtins.substring 1 6 colors.inactive_border}";
+              inactive-color = "#${builtins.substring 1 6 colors.inactive_border}";
             };
 
             always-center-single-column = { };
@@ -163,13 +182,10 @@
             "Mod+T".spawn = [ "ghostty" ];
             "Mod+B".spawn = [ "brave" ];
             "Mod+C".spawn = [ "code" ];
-            "Mod+D".spawn = sh
-              "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi";
+            "Mod+D".spawn = sh "rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi";
             "Mod+Space".spawn = sh "vicinae toggle";
-            "Mod+Shift+P".spawn =
-              sh "$HOME/.local/bin/powermenu powermenu-${theme.name}";
-            "Mod+Shift+T".spawn =
-              sh "$HOME/.local/bin/themeselector powermenu-${theme.name}";
+            "Mod+Shift+P".spawn = sh "$HOME/.local/bin/powermenu powermenu-${theme.name}";
+            "Mod+Shift+T".spawn = sh "$HOME/.local/bin/themeselector powermenu-${theme.name}";
             "Mod+Shift+W".spawn = sh "$HOME/.local/bin/wallpaper ${theme.name}";
             "Mod+I".spawn = sh "$HOME/.local/bin/keybindings ${theme.name}";
 
@@ -182,14 +198,10 @@
             "Mod+Print".screenshot-window = { };
 
             # Volume control
-            "XF86AudioRaiseVolume".spawn =
-              sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+";
-            "XF86AudioLowerVolume".spawn =
-              sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-";
-            "XF86AudioMute".spawn =
-              sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
-            "XF86AudioMicMute".spawn =
-              sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+            "XF86AudioRaiseVolume".spawn = sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%+";
+            "XF86AudioLowerVolume".spawn = sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-";
+            "XF86AudioMute".spawn = sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+            "XF86AudioMicMute".spawn = sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
 
             # Brightness control
             "XF86MonBrightnessUp".spawn = sh "brightnessctl set +5%";
@@ -280,91 +292,90 @@
           };
 
           # Repeated top-level KDL nodes (outputs, layer-rule, window-rule, spawn-at-startup)
-          _children = (map (m: {
-            output = {
-              _args =
-                [ (if m.description != "" then m.description else m.name) ];
-              mode = "${toString m.width}x${toString m.height}@${
-                  toString m.refresh
-                }";
-              position._props = {
-                x = m.x;
-                y = m.y;
-              };
-              scale = m.scale;
-            } // lib.optionalAttrs m.vrr { variable-refresh-rate = { }; }
+          _children =
+            (map (m: {
+              output = {
+                _args = [ (if m.description != "" then m.description else m.name) ];
+                mode = "${toString m.width}x${toString m.height}@${toString m.refresh}";
+                position._props = {
+                  x = m.x;
+                  y = m.y;
+                };
+                scale = m.scale;
+              }
+              // lib.optionalAttrs m.vrr { variable-refresh-rate = { }; }
               // lib.optionalAttrs (m.transform != 0) {
                 transform = toString (360 - m.transform);
               };
-          }) monitors) ++ [
-            # Layer rules for wallpaper backdrop
-            {
-              layer-rule = {
-                match._props.namespace = "^awww-daemon$";
-                place-within-backdrop = true;
-              };
-            }
+            }) monitors)
+            ++ [
+              # Layer rules for wallpaper backdrop
+              {
+                layer-rule = {
+                  match._props.namespace = "^awww-daemon$";
+                  place-within-backdrop = true;
+                };
+              }
 
-            # Window rules
-            {
-              window-rule = {
-                draw-border-with-background = false;
-                geometry-corner-radius = 5.0;
-                clip-to-geometry = true;
-              };
-            }
-            {
-              window-rule = {
-                match._props.app-id = "^steam_app_.*$";
-                open-fullscreen = true;
-              };
-            }
-            {
-              window-rule = {
-                match._props.app-id = "nngceckbapebfimnlniiiahkandclblb";
-                open-floating = true;
-              };
-            }
-            {
-              window-rule = {
-                match._props.title =
-                  "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
-                open-floating = true;
-              };
-            }
+              # Window rules
+              {
+                window-rule = {
+                  draw-border-with-background = false;
+                  geometry-corner-radius = 5.0;
+                  clip-to-geometry = true;
+                };
+              }
+              {
+                window-rule = {
+                  match._props.app-id = "^steam_app_.*$";
+                  open-fullscreen = true;
+                };
+              }
+              {
+                window-rule = {
+                  match._props.app-id = "nngceckbapebfimnlniiiahkandclblb";
+                  open-floating = true;
+                };
+              }
+              {
+                window-rule = {
+                  match._props.title = "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+                  open-floating = true;
+                };
+              }
 
-            # Startup commands
-            {
-              spawn-at-startup = [
-                "dbus-update-activation-environment"
-                "--systemd"
-                "WAYLAND_DISPLAY"
-                "XDG_CURRENT_DESKTOP"
-              ];
-            }
-            {
-              spawn-at-startup = [
-                "systemctl"
-                "--user"
-                "import-environment"
-                "WAYLAND_DISPLAY"
-                "XDG_CURRENT_DESKTOP"
-              ];
-            }
-            { spawn-at-startup = [ "nm-applet" ]; }
-            { spawn-at-startup = [ "blueman-applet" ]; }
-            {
-              spawn-at-startup = [
-                "uwsm"
-                "finalize"
-                "SWAYSOCK"
-                "I3SOCK"
-                "XCURSOR_SIZE"
-                "XCURSOR_THEME"
-                "NIRI_SOCKET"
-              ];
-            }
-          ];
+              # Startup commands
+              {
+                spawn-at-startup = [
+                  "dbus-update-activation-environment"
+                  "--systemd"
+                  "WAYLAND_DISPLAY"
+                  "XDG_CURRENT_DESKTOP"
+                ];
+              }
+              {
+                spawn-at-startup = [
+                  "systemctl"
+                  "--user"
+                  "import-environment"
+                  "WAYLAND_DISPLAY"
+                  "XDG_CURRENT_DESKTOP"
+                ];
+              }
+              { spawn-at-startup = [ "nm-applet" ]; }
+              { spawn-at-startup = [ "blueman-applet" ]; }
+              {
+                spawn-at-startup = [
+                  "uwsm"
+                  "finalize"
+                  "SWAYSOCK"
+                  "I3SOCK"
+                  "XCURSOR_SIZE"
+                  "XCURSOR_THEME"
+                  "NIRI_SOCKET"
+                ];
+              }
+            ];
         };
       };
 

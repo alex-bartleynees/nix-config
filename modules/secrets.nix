@@ -1,17 +1,28 @@
-{ users, lib, config, inputs, self, ... }:
+{
+  users,
+  lib,
+  config,
+  inputs,
+  self,
+  ...
+}:
 let
-  usersWithSecrets = lib.filter
-    (user: config.myUsers.${user.username}.needsPasswordSecret or false) users;
+  usersWithSecrets = lib.filter (
+    user: config.myUsers.${user.username}.needsPasswordSecret or false
+  ) users;
 
-  userPasswordSecrets = lib.listToAttrs (map (user: {
-    name = "passwords/${user.username}";
-    value = {
-      neededForUsers = true;
-      mode = "0400";
-      owner = "root";
-    };
-  }) usersWithSecrets);
-in {
+  userPasswordSecrets = lib.listToAttrs (
+    map (user: {
+      name = "passwords/${user.username}";
+      value = {
+        neededForUsers = true;
+        mode = "0400";
+        owner = "root";
+      };
+    }) usersWithSecrets
+  );
+in
+{
   imports = [ inputs.sops-nix.nixosModules.sops ];
 
   sops = {
@@ -29,9 +40,13 @@ in {
       "samba/password" = { };
       "samba/username" = { };
 
-    } // userPasswordSecrets // lib.optionalAttrs config.monitoring.enable {
+    }
+    // userPasswordSecrets
+    // lib.optionalAttrs config.monitoring.enable {
       # Grafana secrets
-      "grafana/secret_key" = { owner = "grafana"; };
+      "grafana/secret_key" = {
+        owner = "grafana";
+      };
     };
   };
 }

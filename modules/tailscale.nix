@@ -1,15 +1,25 @@
-{ config, lib, pkgs, ... }:
-let cfg = config.tailscale;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.tailscale;
+in
+{
   options.tailscale = {
     enable = lib.mkEnableOption "Tailscale support";
     routingFeatures = lib.mkOption {
-      type = lib.types.enum [ "client" "server" "both" ];
+      type = lib.types.enum [
+        "client"
+        "server"
+        "both"
+      ];
       default = "client";
       description = "Tailscale routing features";
     };
-    configureUdpGro = lib.mkEnableOption
-      "UDP GRO configuration for improved routing performance";
+    configureUdpGro = lib.mkEnableOption "UDP GRO configuration for improved routing performance";
     peerRelayPort = lib.mkOption {
       type = lib.types.nullOr lib.types.port;
       default = null;
@@ -39,10 +49,10 @@ in {
     services.tailscale = {
       enable = true;
       useRoutingFeatures = cfg.routingFeatures;
-      extraDaemonFlags =
-        lib.optionals cfg.noLogsNoSupport [ "--no-logs-no-support" ];
-      extraSetFlags = lib.optionals (cfg.peerRelayPort != null)
-        [ "--relay-server-port=${toString cfg.peerRelayPort}" ];
+      extraDaemonFlags = lib.optionals cfg.noLogsNoSupport [ "--no-logs-no-support" ];
+      extraSetFlags = lib.optionals (cfg.peerRelayPort != null) [
+        "--relay-server-port=${toString cfg.peerRelayPort}"
+      ];
     };
 
     # A peer relay is dialed *into* by tailnet peers, so unlike ordinary
@@ -51,8 +61,7 @@ in {
     # still authenticated as tailnet nodes before the relay will carry
     # anything, and it forwards without decrypting, so this doesn't expose
     # the host to arbitrary internet traffic.
-    networking.firewall.allowedUDPPorts =
-      lib.optional (cfg.peerRelayPort != null) cfg.peerRelayPort;
+    networking.firewall.allowedUDPPorts = lib.optional (cfg.peerRelayPort != null) cfg.peerRelayPort;
 
     environment.systemPackages = [ pkgs.tailscale ];
 

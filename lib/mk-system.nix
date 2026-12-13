@@ -1,16 +1,29 @@
 { inputs }:
-({ system ? "x86_64-linux", stateVersion ? "25.05", systemProfiles
-  , desktop ? "hyprland", users, themeName ? "tokyo-night", hostName
-  , enableThemeSpecialisations ? false, enableDesktopSpecialisations ? false
-  , desktopSpecialisations ? [ ], additionalModules ? [ ]
-  , additionalUserProfiles ? { }, monitors ? [ ], }:
+(
+  {
+    system ? "x86_64-linux",
+    stateVersion ? "25.05",
+    systemProfiles,
+    desktop ? "hyprland",
+    users,
+    themeName ? "tokyo-night",
+    hostName,
+    enableThemeSpecialisations ? false,
+    enableDesktopSpecialisations ? false,
+    desktopSpecialisations ? [ ],
+    additionalModules ? [ ],
+    additionalUserProfiles ? { },
+    monitors ? [ ],
+  }:
   let
     inherit (inputs) nixpkgs;
     self = inputs.self;
     paths = import "${self}/paths.nix" self;
 
     # Constants
-    allowUnfreeConfig = { allowUnfree = true; };
+    allowUnfreeConfig = {
+      allowUnfree = true;
+    };
 
     # Package sets
     pkgs = import nixpkgs {
@@ -19,36 +32,50 @@
     };
 
     # Hardware configuration
-    hardwareConfig = if builtins.pathExists
-    "${paths.hardware}/${hostName}-hardware-configuration.nix" then
-      [ "${paths.hardware}/${hostName}-hardware-configuration.nix" ]
-    else
-      [ ];
+    hardwareConfig =
+      if builtins.pathExists "${paths.hardware}/${hostName}-hardware-configuration.nix" then
+        [ "${paths.hardware}/${hostName}-hardware-configuration.nix" ]
+      else
+        [ ];
 
     # Disk configuration
-    diskConfig = if builtins.pathExists
-    "${paths.diskConfigs}/${hostName}-disk-config.nix" then
-      [ "${paths.diskConfigs}/${hostName}-disk-config.nix" ]
-    else
-      [ ];
+    diskConfig =
+      if builtins.pathExists "${paths.diskConfigs}/${hostName}-disk-config.nix" then
+        [ "${paths.diskConfigs}/${hostName}-disk-config.nix" ]
+      else
+        [ ];
 
     baseImports = hardwareConfig ++ diskConfig;
 
     # Theme setup
     theme = import "${paths.themes}/${themeName}.nix" { inherit inputs pkgs; };
     hostConfig = {
-      inherit theme desktop monitors hostName stateVersion systemProfiles;
+      inherit
+        theme
+        desktop
+        monitors
+        hostName
+        stateVersion
+        systemProfiles
+        ;
     };
 
     themes = import paths.themes {
-      inherit inputs self users additionalUserProfiles hostConfig;
+      inherit
+        inputs
+        self
+        users
+        additionalUserProfiles
+        hostConfig
+        ;
       lib = nixpkgs.lib;
     };
 
-    themeSpecialisations = if enableThemeSpecialisations then
-      [ (themes.mkThemeSpecialisations { baseImports = baseImports; }) ]
-    else
-      [ ];
+    themeSpecialisations =
+      if enableThemeSpecialisations then
+        [ (themes.mkThemeSpecialisations { baseImports = baseImports; }) ]
+      else
+        [ ];
 
     # Desktop specialisations
     mkDesktopSpecialisations = import ./mk-desktop-specialisations.nix {
@@ -56,20 +83,27 @@
       lib = nixpkgs.lib;
     };
 
-    desktopSpecialisationModules = if enableDesktopSpecialisations then
-      [
-        (mkDesktopSpecialisations {
-          baseImports = baseImports;
-          inherit users additionalUserProfiles hostConfig;
-          desktops = desktopSpecialisations;
-        })
-      ]
-    else
-      [ ];
+    desktopSpecialisationModules =
+      if enableDesktopSpecialisations then
+        [
+          (mkDesktopSpecialisations {
+            baseImports = baseImports;
+            inherit users additionalUserProfiles hostConfig;
+            desktops = desktopSpecialisations;
+          })
+        ]
+      else
+        [ ];
 
     # Shared configuration
     shared = import ./system-base.nix {
-      inherit inputs self users additionalUserProfiles hostConfig;
+      inherit
+        inputs
+        self
+        users
+        additionalUserProfiles
+        hostConfig
+        ;
       lib = nixpkgs.lib;
     };
 
@@ -86,15 +120,21 @@
 
     # Base modules for the system
     baseModules = shared.getImports {
-      additionalImports = baseImports ++ desktopConfig ++ additionalModules
-        ++ themeSpecialisations ++ desktopSpecialisationModules;
+      additionalImports =
+        baseImports
+        ++ desktopConfig
+        ++ additionalModules
+        ++ themeSpecialisations
+        ++ desktopSpecialisationModules;
     };
 
     # Common special args
     commonSpecialArgs = { inherit inputs self users; };
 
-  in nixpkgs.lib.nixosSystem {
+  in
+  nixpkgs.lib.nixosSystem {
     inherit system pkgs;
     specialArgs = commonSpecialArgs;
     modules = baseModules;
-  })
+  }
+)

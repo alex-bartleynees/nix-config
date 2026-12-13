@@ -1,9 +1,16 @@
-{ config, lib, pkgs, inputs, ... }:
-let cfg = config.skillserver;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
+let
+  cfg = config.skillserver;
+in
+{
   options.skillserver = {
-    enable =
-      lib.mkEnableOption "the netclaw skill registry server (skillserver)";
+    enable = lib.mkEnableOption "the netclaw skill registry server (skillserver)";
 
     port = lib.mkOption {
       type = lib.types.port;
@@ -81,8 +88,8 @@ in {
       };
       serviceConfig = {
         ExecStart = "${
-            inputs.netclaw.packages.${pkgs.stdenv.hostPlatform.system}.skillserver
-          }/bin/skillserver";
+          inputs.netclaw.packages.${pkgs.stdenv.hostPlatform.system}.skillserver
+        }/bin/skillserver";
         User = cfg.user;
         Group = cfg.group;
         StateDirectory = "skillserver";
@@ -92,7 +99,6 @@ in {
       };
     };
 
-    networking.firewall.allowedTCPPorts =
-      lib.mkIf cfg.openFirewall [ cfg.port ];
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
   };
 }

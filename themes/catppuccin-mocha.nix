@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "catppuccin-mocha";
   wallpaper = "${inputs.dotfiles}/backgrounds/catppuccintotoro.png";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";

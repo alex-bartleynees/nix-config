@@ -1,6 +1,14 @@
-{ config, lib, pkgs, users, ... }:
-let cfg = config.sambaHost;
-in {
+{
+  config,
+  lib,
+  pkgs,
+  users,
+  ...
+}:
+let
+  cfg = config.sambaHost;
+in
+{
   options.sambaHost = {
     enable = lib.mkEnableOption "Samba server configuration";
 
@@ -24,73 +32,78 @@ in {
 
     allowedHosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "100.89.0.0/10" "127.0.0.1" ];
+      default = [
+        "100.89.0.0/10"
+        "127.0.0.1"
+      ];
       description = "List of allowed IP addresses/networks";
     };
 
     shares = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule {
-        options = {
-          path = lib.mkOption {
-            type = lib.types.str;
-            description = "Path to share";
-          };
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            path = lib.mkOption {
+              type = lib.types.str;
+              description = "Path to share";
+            };
 
-          comment = lib.mkOption {
-            type = lib.types.str;
-            default = "";
-            description = "Share description";
-          };
+            comment = lib.mkOption {
+              type = lib.types.str;
+              default = "";
+              description = "Share description";
+            };
 
-          browseable = lib.mkOption {
-            type = lib.types.bool;
-            default = true;
-            description = "Whether the share is browseable";
-          };
+            browseable = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Whether the share is browseable";
+            };
 
-          readOnly = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = "Whether the share is read-only";
-          };
+            readOnly = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Whether the share is read-only";
+            };
 
-          guestOk = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = "Allow guest access";
-          };
+            guestOk = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Allow guest access";
+            };
 
-          createMask = lib.mkOption {
-            type = lib.types.str;
-            default = "0664";
-            description = "File creation mask";
-          };
+            createMask = lib.mkOption {
+              type = lib.types.str;
+              default = "0664";
+              description = "File creation mask";
+            };
 
-          directoryMask = lib.mkOption {
-            type = lib.types.str;
-            default = "0775";
-            description = "Directory creation mask";
-          };
+            directoryMask = lib.mkOption {
+              type = lib.types.str;
+              default = "0775";
+              description = "Directory creation mask";
+            };
 
-          forceUser = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "Force user for file operations";
-          };
+            forceUser = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Force user for file operations";
+            };
 
-          forceGroup = lib.mkOption {
-            type = lib.types.str;
-            default = "users";
-            description = "Force group for file operations";
-          };
+            forceGroup = lib.mkOption {
+              type = lib.types.str;
+              default = "users";
+              description = "Force group for file operations";
+            };
 
-          extraConfig = lib.mkOption {
-            type = lib.types.attrsOf lib.types.str;
-            default = { };
-            description = "Additional share configuration";
+            extraConfig = lib.mkOption {
+              type = lib.types.attrsOf lib.types.str;
+              default = { };
+              description = "Additional share configuration";
+            };
           };
-        };
-      });
+        }
+      );
       default = { };
       description = "Samba shares configuration";
       example = lib.literalExpression ''
@@ -128,8 +141,7 @@ in {
     performance = {
       socketOptions = lib.mkOption {
         type = lib.types.str;
-        default =
-          "TCP_NODELAY IPTOS_LOWDELAY SO_RCVBUF=131072 SO_SNDBUF=131072";
+        default = "TCP_NODELAY IPTOS_LOWDELAY SO_RCVBUF=131072 SO_SNDBUF=131072";
         description = "Socket options for performance";
       };
 
@@ -226,7 +238,9 @@ in {
           "max log size" = toString cfg.logging.maxLogSize;
           "log level" = toString cfg.logging.logLevel;
         };
-      } // lib.mapAttrs (shareName: shareConfig:
+      }
+      // lib.mapAttrs (
+        shareName: shareConfig:
         {
           "path" = shareConfig.path;
           "comment" = shareConfig.comment;
@@ -235,12 +249,11 @@ in {
           "guest ok" = lib.boolToString shareConfig.guestOk;
           "create mask" = shareConfig.createMask;
           "directory mask" = shareConfig.directoryMask;
-          "force user" = if shareConfig.forceUser != null then
-            shareConfig.forceUser
-          else
-            cfg.user;
+          "force user" = if shareConfig.forceUser != null then shareConfig.forceUser else cfg.user;
           "force group" = shareConfig.forceGroup;
-        } // shareConfig.extraConfig) cfg.shares;
+        }
+        // shareConfig.extraConfig
+      ) cfg.shares;
     };
 
     # Systemd service configuration
@@ -271,16 +284,16 @@ in {
 
       extraCommands = ''
         # Allow SMB only from configured hosts
-        ${lib.concatMapStringsSep "\n"
-        (host: "iptables -I INPUT -p tcp -s ${host} --dport 445 -j ACCEPT")
-        cfg.allowedHosts}
+        ${lib.concatMapStringsSep "\n" (
+          host: "iptables -I INPUT -p tcp -s ${host} --dport 445 -j ACCEPT"
+        ) cfg.allowedHosts}
       '';
 
       extraStopCommands = ''
         # Clean up rules on stop
-        ${lib.concatMapStringsSep "\n" (host:
-          "iptables -D INPUT -p tcp -s ${host} --dport 445 -j ACCEPT 2>/dev/null || true")
-        cfg.allowedHosts}
+        ${lib.concatMapStringsSep "\n" (
+          host: "iptables -D INPUT -p tcp -s ${host} --dport 445 -j ACCEPT 2>/dev/null || true"
+        ) cfg.allowedHosts}
       '';
     };
 
@@ -304,12 +317,8 @@ in {
         if ! ${pkgs.samba}/bin/pdbedit -L 2>/dev/null | ${pkgs.gnugrep}/bin/grep -q "^${cfg.user}:" 2>/dev/null; then
           echo "Adding ${cfg.user} to Samba users..."
           # Read password from sops secret file
-          if [ -f "${
-            config.sops.secrets."${cfg.secrets.passwordPath}".path
-          }" ]; then
-            PASSWORD=$(cat ${
-              config.sops.secrets."${cfg.secrets.passwordPath}".path
-            })
+          if [ -f "${config.sops.secrets."${cfg.secrets.passwordPath}".path}" ]; then
+            PASSWORD=$(cat ${config.sops.secrets."${cfg.secrets.passwordPath}".path})
             echo -e "$PASSWORD\n$PASSWORD" | ${pkgs.samba}/bin/smbpasswd -a ${cfg.user}
           else
             echo "Warning: Samba password secret not found"
@@ -334,17 +343,16 @@ in {
         echo "Tailscale IP: $(${tailscale}/bin/tailscale ip -4 2>/dev/null || echo 'Run: tailscale ip -4')"
         echo ""
         echo "Shares:"
-        ${lib.concatStringsSep "\n" (lib.mapAttrsToList
-          (shareName: shareConfig: ''
+        ${lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (shareName: shareConfig: ''
             echo "  ${shareName}: ${shareConfig.path}"
             echo "    Comment: ${shareConfig.comment}"
             echo "    Windows: \\\\$(${tailscale}/bin/tailscale ip -4 2>/dev/null || echo 'TAILSCALE-IP')\\${shareName}"
             echo "    Linux: smb://$(${tailscale}/bin/tailscale ip -4 2>/dev/null || echo 'TAILSCALE-IP')/${shareName}"
-          '') cfg.shares)}
+          '') cfg.shares
+        )}
         echo ""
-        echo "Security: SMB access restricted to: ${
-          lib.concatStringsSep ", " cfg.allowedHosts
-        }"
+        echo "Security: SMB access restricted to: ${lib.concatStringsSep ", " cfg.allowedHosts}"
         echo ""
         echo "Test configuration with: ${samba}/bin/testparm -s"
       '')

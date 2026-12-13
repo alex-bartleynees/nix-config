@@ -1,66 +1,81 @@
 {
-  nixosConfig = { pkgs, inputs, ... }: {
-    imports = [
-      ./common/wayland.nix
-      ./common/wlroots.nix
-      inputs.mango.nixosModules.mango
-    ];
+  nixosConfig =
+    { pkgs, inputs, ... }:
+    {
+      imports = [
+        ./common/wayland.nix
+        ./common/wlroots.nix
+        inputs.mango.nixosModules.mango
+      ];
 
-    programs.mango.enable = true;
+      programs.mango.enable = true;
 
-    programs.uwsm = {
-      enable = true;
-      waylandCompositors.mango = {
-        binPath = "/run/current-system/sw/bin/mango";
-        prettyName = "Mango";
-        comment = "Mango compositor with UWSM";
-      };
-    };
-
-    programs.xwayland.enable = true;
-
-    qt = { enable = true; };
-
-    xdg.portal = {
-      enable = true;
-      wlr.enable = true;
-      extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
-      config = {
-        mango = {
-          default = [ "gtk" ];
-          "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+      programs.uwsm = {
+        enable = true;
+        waylandCompositors.mango = {
+          binPath = "/run/current-system/sw/bin/mango";
+          prettyName = "Mango";
+          comment = "Mango compositor with UWSM";
         };
       };
-      xdgOpenUsePortal = true;
-    };
 
-    environment.sessionVariables = {
-      XCURSOR_SIZE = "24";
-      XCURSOR_THEME = "Adwaita";
-      XDG_CURRENT_DESKTOP = "mango";
-      XDG_SESSION_DESKTOP = "mango";
-    };
+      programs.xwayland.enable = true;
 
-    displayManager = {
-      enable = true;
-      autoLogin = {
+      qt = {
         enable = true;
-        command =
-          "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- /run/current-system/sw/bin/mango";
       };
+
+      xdg.portal = {
+        enable = true;
+        wlr.enable = true;
+        extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+        config = {
+          mango = {
+            default = [ "gtk" ];
+            "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+          };
+        };
+        xdgOpenUsePortal = true;
+      };
+
+      environment.sessionVariables = {
+        XCURSOR_SIZE = "24";
+        XCURSOR_THEME = "Adwaita";
+        XDG_CURRENT_DESKTOP = "mango";
+        XDG_SESSION_DESKTOP = "mango";
+      };
+
+      displayManager = {
+        enable = true;
+        autoLogin = {
+          enable = true;
+          command = "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- /run/current-system/sw/bin/mango";
+        };
+      };
+
+      system.nixos.tags = [ "mangowc" ];
     };
 
-    system.nixos.tags = [ "mangowc" ];
-  };
-
-  homeConfig = { pkgs, lib, config, inputs, osConfig, ... }:
+  homeConfig =
+    {
+      pkgs,
+      lib,
+      config,
+      inputs,
+      osConfig,
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       monitors = osConfig.myConfig.monitors;
       colors = theme.themeColors;
       background = theme.wallpaper;
-    in {
-      imports = [ ./common/linux-desktop.nix inputs.mango.hmModules.mango ];
+    in
+    {
+      imports = [
+        ./common/linux-desktop.nix
+        inputs.mango.hmModules.mango
+      ];
 
       # Enable hypridle with theme wallpaper
       hypridle = {
@@ -208,47 +223,47 @@
           root_color = "0x${builtins.substring 1 6 colors.groupbar_inactive}FF";
           border_color = "0x${builtins.substring 1 6 colors.inactive_border}FF";
           focus_color = "0x${builtins.substring 1 6 colors.active_border}FF";
-          maximized_screen_color =
-            "0x${builtins.substring 1 6 colors.locked_active}FF";
+          maximized_screen_color = "0x${builtins.substring 1 6 colors.locked_active}FF";
           urgent_color = "0x${builtins.substring 1 6 colors.locked_inactive}FF";
-          scratchpad_color =
-            "0x${builtins.substring 1 6 colors.groupbar_active}FF";
-          global_color =
-            "0x${builtins.substring 1 6 colors.groupbar_locked_active}FF";
-          overlay_color =
-            "0x${builtins.substring 1 6 colors.groupbar_locked_inactive}FF";
+          scratchpad_color = "0x${builtins.substring 1 6 colors.groupbar_active}FF";
+          global_color = "0x${builtins.substring 1 6 colors.groupbar_locked_active}FF";
+          overlay_color = "0x${builtins.substring 1 6 colors.groupbar_locked_inactive}FF";
 
           # Monitor configuration
-          monitor_rule = map (m:
+          monitor_rule = map (
+            m:
             let
-              id = if m.vendor != "" then
-                "make:${m.vendor},model:${m.product},serial:${m.serial}"
-              else
-                "name:${m.name}";
-            in "${id},width:${toString m.width},height:${
-              toString m.height
-            },refresh:${toString (builtins.floor m.refresh)},x:${
-              toString m.x
-            },y:${toString m.y},scale:${toString m.scale},vrr:${
-              if m.vrr then "1" else "0"
-            },rr:${
-              toString
-              (let q = m.transform / 90; in if q == 0 then 0 else 4 - q)
-            }") monitors;
+              id =
+                if m.vendor != "" then
+                  "make:${m.vendor},model:${m.product},serial:${m.serial}"
+                else
+                  "name:${m.name}";
+            in
+            "${id},width:${toString m.width},height:${toString m.height},refresh:${toString (builtins.floor m.refresh)},x:${toString m.x},y:${toString m.y},scale:${toString m.scale},vrr:${if m.vrr then "1" else "0"},rr:${
+              toString (
+                let
+                  q = m.transform / 90;
+                in
+                if q == 0 then 0 else 4 - q
+              )
+            }"
+          ) monitors;
 
           # Tag layout rules for secondary monitors
-          tag_rule = lib.concatMap (m:
+          tag_rule = lib.concatMap (
+            m:
             if m.primary then
               [ ]
             else
               let
-                tagId = if m.vendor != "" then
-                  "monitor_make:${m.vendor},monitor_model:${m.product},monitor_serial:${m.serial}"
-                else
-                  "monitor_name:${m.name}";
-              in map
-              (id: "id:${toString id},${tagId},layout_name:vertical_tile")
-              (lib.range 0 9)) monitors;
+                tagId =
+                  if m.vendor != "" then
+                    "monitor_make:${m.vendor},monitor_model:${m.product},monitor_serial:${m.serial}"
+                  else
+                    "monitor_name:${m.name}";
+              in
+              map (id: "id:${toString id},${tagId},layout_name:vertical_tile") (lib.range 0 9)
+          ) monitors;
 
           # Environment variables
           env = [

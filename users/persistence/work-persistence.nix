@@ -1,4 +1,5 @@
-{ username, ... }: {
+{ username, ... }:
+{
   workPersistPaths = [
     "/home/${username}/.config/teams-for-linux"
     "/home/${username}/.local-certs"

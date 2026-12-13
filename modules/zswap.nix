@@ -1,6 +1,8 @@
 { config, lib, ... }:
-let cfg = config.zswap;
-in {
+let
+  cfg = config.zswap;
+in
+{
   options.zswap.enable = lib.mkEnableOption "Enable zswap support";
   config = lib.mkIf cfg.enable {
     boot.kernelParams = [

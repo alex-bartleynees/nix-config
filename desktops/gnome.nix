@@ -1,8 +1,15 @@
 {
-  nixosConfig = { pkgs, lib, config, ... }:
+  nixosConfig =
+    {
+      pkgs,
+      lib,
+      config,
+      ...
+    }:
     let
       monitors = config.myConfig.monitors;
-      toGnomeRotation = t:
+      toGnomeRotation =
+        t:
         if t == 90 then
           "right"
         else if t == 180 then
@@ -16,16 +23,9 @@
         <monitor>
           <monitorspec>
             <connector>${m.name}</connector>
-            ${
-              lib.optionalString (m.vendor != "") "<vendor>${m.vendor}</vendor>"
-            }
-            ${
-              lib.optionalString (m.product != "")
-              "<product>${m.product}</product>"
-            }
-            ${
-              lib.optionalString (m.serial != "") "<serial>${m.serial}</serial>"
-            }
+            ${lib.optionalString (m.vendor != "") "<vendor>${m.vendor}</vendor>"}
+            ${lib.optionalString (m.product != "") "<product>${m.product}</product>"}
+            ${lib.optionalString (m.serial != "") "<serial>${m.serial}</serial>"}
           </monitorspec>
           <mode>
             <width>${toString m.width}</width>
@@ -40,13 +40,11 @@
           <y>${toString m.y}</y>
           <scale>${toString m.scale}</scale>
           ${lib.optionalString m.primary "<primary>yes</primary>"}
-          ${
-            lib.optionalString (m.transform != 0) ''
-              <transform>
-                <rotation>${toGnomeRotation m.transform}</rotation>
-                <flipped>no</flipped>
-              </transform>''
-          }
+          ${lib.optionalString (m.transform != 0) ''
+            <transform>
+              <rotation>${toGnomeRotation m.transform}</rotation>
+              <flipped>no</flipped>
+            </transform>''}
           ${renderMonitor m}
         </logicalmonitor>'';
 
@@ -57,11 +55,16 @@
         ${lib.concatMapStringsSep "\n" renderLogicalMonitor monitors}
         </configuration>
         </monitors>'';
-    in {
+    in
+    {
       imports = [ ./common/wayland.nix ];
-      services.desktopManager = { gnome.enable = true; };
+      services.desktopManager = {
+        gnome.enable = true;
+      };
 
-      services.displayManager = { gdm.enable = true; };
+      services.displayManager = {
+        gdm.enable = true;
+      };
 
       services.gnome = {
         core-apps.enable = true;
@@ -93,15 +96,16 @@
       };
 
       systemd.tmpfiles.rules = [
-        "L+ /run/gdm/.config/monitors.xml - - - - ${
-          pkgs.writeText "gdm-monitors.xml" monitorsXml
-        }"
+        "L+ /run/gdm/.config/monitors.xml - - - - ${pkgs.writeText "gdm-monitors.xml" monitorsXml}"
       ];
     };
 
-  homeConfig = { osConfig, ... }:
-    let theme = osConfig.myConfig.theme;
-    in {
+  homeConfig =
+    { osConfig, ... }:
+    let
+      theme = osConfig.myConfig.theme;
+    in
+    {
       ghostty = {
         enable = true;
         theme = theme.ghosttyTheme or theme.name;

@@ -3,13 +3,18 @@ let
   systemUsers = import ./users/users.nix { };
   users = systemUsers.users;
   macUsers = systemUsers.macUsers;
-in {
+in
+{
   desktop = {
     desktop = "umbriel";
     themeName = "gruvbox";
     enableThemeSpecialisations = false;
     enableDesktopSpecialisations = true;
-    desktopSpecialisations = [ "mangowc" "kde" "hyprland" ];
+    desktopSpecialisations = [
+      "mangowc"
+      "kde"
+      "hyprland"
+    ];
     systemProfiles = [ "gaming-workstation" ];
     hostName = "desktop";
     users = users;
@@ -54,8 +59,17 @@ in {
       }
     ];
     additionalUserProfiles = {
-      alexbn.profiles = [ "vscode" "backend-developer" "reader" "db-tools" ];
-      alexbn-work.profiles = [ "vscode" "backend-developer" "work" ];
+      alexbn.profiles = [
+        "vscode"
+        "backend-developer"
+        "reader"
+        "db-tools"
+      ];
+      alexbn-work.profiles = [
+        "vscode"
+        "backend-developer"
+        "work"
+      ];
     };
   };
 
@@ -64,7 +78,9 @@ in {
     themeName = "gruvbox";
     hostName = "nixos-wsl";
     users = users;
-    additionalUserProfiles = { alexbn.profiles = [ "work" ]; };
+    additionalUserProfiles = {
+      alexbn.profiles = [ "work" ];
+    };
     stateVersion = "24.05";
     systemProfiles = [ "wsl" ];
   };
@@ -74,54 +90,62 @@ in {
     hostName = "media";
     users = users;
     systemProfiles = [ "media-server" ];
-    monitors = [{
-      name = "HDMI-A-1";
-      description = "";
-      vendor = "";
-      product = "";
-      serial = "";
-      width = 2560;
-      height = 1440;
-      refresh = 120.0;
-      x = 0;
-      y = 0;
-      scale = 1.0;
-      vrr = true;
-      transform = 0;
-      hdr = true;
-      sdrBrightness = 1.2;
-      sdrSaturation = 0.98;
-      primary = true;
-    }];
+    monitors = [
+      {
+        name = "HDMI-A-1";
+        description = "";
+        vendor = "";
+        product = "";
+        serial = "";
+        width = 2560;
+        height = 1440;
+        refresh = 120.0;
+        x = 0;
+        y = 0;
+        scale = 1.0;
+        vrr = true;
+        transform = 0;
+        hdr = true;
+        sdrBrightness = 1.2;
+        sdrSaturation = 0.98;
+        primary = true;
+      }
+    ];
   };
 
   thinkpad = {
     desktop = "niri";
     hostName = "thinkpad";
     enableThemeSpecialisations = true;
-    additionalModules =
-      [ inputs.nixos-hardware.nixosModules.lenovo-thinkpad-t490 ];
+    additionalModules = [ inputs.nixos-hardware.nixosModules.lenovo-thinkpad-t490 ];
     users = users;
-    monitors = [{
-      name = "eDP-1";
-      description = "";
-      vendor = "";
-      product = "";
-      serial = "";
-      width = 1920;
-      height = 1080;
-      refresh = 60.0;
-      x = 0;
-      y = 0;
-      scale = 1.0;
-      vrr = false;
-      transform = 0;
-      hdr = false;
-      sdrBrightness = 1.0;
-      sdrSaturation = 1.0;
-      primary = true;
-    }];
-    additionalUserProfiles = { alexbn.profiles = [ "vscode" "reader" ]; };
+    monitors = [
+      {
+        name = "eDP-1";
+        description = "";
+        vendor = "";
+        product = "";
+        serial = "";
+        width = 1920;
+        height = 1080;
+        refresh = 60.0;
+        x = 0;
+        y = 0;
+        scale = 1.0;
+        vrr = false;
+        transform = 0;
+        hdr = false;
+        sdrBrightness = 1.0;
+        sdrSaturation = 1.0;
+        primary = true;
+      }
+    ];
+    additionalUserProfiles = {
+      alexbn.profiles = [
+        "vscode"
+        "reader"
+      ];
+    };
     systemProfiles = [ "linux-laptop" ];
   };
 

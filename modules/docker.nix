@@ -1,7 +1,11 @@
 { config, lib, ... }:
-let cfg = config.docker;
-in {
-  options.docker = { enable = lib.mkEnableOption "Docker support"; };
+let
+  cfg = config.docker;
+in
+{
+  options.docker = {
+    enable = lib.mkEnableOption "Docker support";
+  };
 
   config = lib.mkIf cfg.enable {
     virtualisation.docker = {

@@ -1,4 +1,5 @@
-{ lib, config, ... }: {
+{ lib, config, ... }:
+{
   options.system = {
     isWsl = lib.mkOption {
       type = lib.types.bool;
@@ -13,7 +14,7 @@
       profiles = lib.genAttrs config.myConfig.systemProfiles (_: true);
     })
 
-    # System wide settings 
+    # System wide settings
     {
       # Programs
       programs.zsh.enable = true;
@@ -25,12 +26,17 @@
         implementation = "broker";
       };
 
-      services.journald.settings.Journal = { SystemMaxUse = "500M"; };
+      services.journald.settings.Journal = {
+        SystemMaxUse = "500M";
+      };
 
       nix = {
         settings = {
           auto-optimise-store = true;
-          experimental-features = [ "nix-command" "flakes" ];
+          experimental-features = [
+            "nix-command"
+            "flakes"
+          ];
           extra-substituters = [ "https://noctalia.cachix.org" ];
           extra-trusted-public-keys = [
             "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="

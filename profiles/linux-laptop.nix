@@ -1,5 +1,11 @@
 {
-  nixosConfig = { config, lib, pkgs, ... }:
+  nixosConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     lib.mkIf config.profiles.linux-laptop {
       # Inherit linux-desktop profile
       profiles.linux-desktop = true;
@@ -35,7 +41,10 @@
       services.thermald.enable = true;
 
       # Laptop-specific packages
-      environment.systemPackages = with pkgs; [ brightnessctl powertop ];
+      environment.systemPackages = with pkgs; [
+        brightnessctl
+        powertop
+      ];
 
       # Allow video group to control backlight
       services.udev.extraRules = ''
@@ -44,31 +53,40 @@
       '';
     };
 
-  homeConfig = { osConfig, lib, pkgs, ... }:
+  homeConfig =
+    {
+      osConfig,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       monitors = osConfig.myConfig.monitors;
       primaryMonitor = builtins.head (builtins.filter (m: m.primary) monitors);
-    in lib.mkIf osConfig.profiles.linux-laptop {
+    in
+    lib.mkIf osConfig.profiles.linux-laptop {
       services.kanshi = {
         enable = true;
-        settings = [{
-          profile = {
-            name = "docked";
-            outputs = [
-              {
-                criteria = primaryMonitor.name;
-                position = "0,1440";
-                status = "enable";
-              }
-              {
-                criteria = "DP-2";
-                mode = "2560x1440@60";
-                position = "0,0";
-                status = "enable";
-              }
-            ];
-          };
-        }];
+        settings = [
+          {
+            profile = {
+              name = "docked";
+              outputs = [
+                {
+                  criteria = primaryMonitor.name;
+                  position = "0,1440";
+                  status = "enable";
+                }
+                {
+                  criteria = "DP-2";
+                  mode = "2560x1440@60";
+                  position = "0,0";
+                  status = "enable";
+                }
+              ];
+            };
+          }
+        ];
       };
     };
 }

@@ -1,6 +1,14 @@
-{ config, lib, users, pkgs, ... }:
-let cfg = config.virtualisation;
-in {
+{
+  config,
+  lib,
+  users,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.virtualisation;
+in
+{
   options.virtualisation = {
     enable = lib.mkEnableOption "Virtualisation support";
 
@@ -18,7 +26,10 @@ in {
     users.users.${cfg.user}.extraGroups = [ "libvirtd" ];
     networking.firewall.trustedInterfaces = [ "virbr0" ];
 
-    environment.systemPackages = with pkgs; [ vagrant dnsmasq ];
+    environment.systemPackages = with pkgs; [
+      vagrant
+      dnsmasq
+    ];
   };
 
 }

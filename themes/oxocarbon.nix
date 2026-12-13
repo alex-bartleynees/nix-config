@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "oxocarbon";
   wallpaper = "${inputs.dotfiles}/backgrounds/matte-black.jpg";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/oxocarbon-dark.yaml";

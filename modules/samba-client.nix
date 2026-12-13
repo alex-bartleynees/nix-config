@@ -1,6 +1,13 @@
-{ config, pkgs, lib, ... }:
-let cfg = config.sambaClient;
-in {
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+let
+  cfg = config.sambaClient;
+in
+{
   options.sambaClient.enable = lib.mkEnableOption "Enable Samba client support";
   config = lib.mkIf cfg.enable {
     # Enable CIFS/SMB support
@@ -24,15 +31,16 @@ in {
     fileSystems."/mnt/media" = {
       device = "//100.89.61.64/jellyfin-pool";
       fsType = "cifs";
-      options = let
-        automount_opts =
-          "_netdev,nofail,x-systemd.automount,noauto,x-systemd.after=tailscaled.service,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
+      options =
+        let
+          automount_opts = "_netdev,nofail,x-systemd.automount,noauto,x-systemd.after=tailscaled.service,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
 
-      in [
-        "${automount_opts},credentials=${
-          config.sops.templates."samba-credentials".path
-        },uid=1000,gid=1000,file_mode=0664,dir_mode=0775,forceuid,forcegid,vers=3.0"
-      ];
+        in
+        [
+          "${automount_opts},credentials=${
+            config.sops.templates."samba-credentials".path
+          },uid=1000,gid=1000,file_mode=0664,dir_mode=0775,forceuid,forcegid,vers=3.0"
+        ];
     };
   };
 }

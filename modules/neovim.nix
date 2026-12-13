@@ -1,12 +1,20 @@
 {
-  homeConfig = { config, pkgs, lib, inputs, osConfig, ... }:
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      inputs,
+      osConfig,
+      ...
+    }:
     let
       cfg = config.neovim;
       theme = osConfig.myConfig.theme;
-    in {
+    in
+    {
       options.neovim = {
-        enable =
-          lib.mkEnableOption "neovim with nix-managed LSPs and formatters";
+        enable = lib.mkEnableOption "neovim with nix-managed LSPs and formatters";
       };
 
       config = lib.mkIf cfg.enable {
@@ -70,8 +78,7 @@
           };
 
           ".config/nvim/plugin/colorscheme.lua" = {
-            source =
-              "${inputs.dotfiles}/themes/${theme.name}/nvim/colorscheme.lua";
+            source = "${inputs.dotfiles}/themes/${theme.name}/nvim/colorscheme.lua";
           };
         };
       };

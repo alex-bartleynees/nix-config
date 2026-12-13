@@ -1,10 +1,17 @@
 {
-  nixosConfig = { config, lib, pkgs, self, ... }:
+  nixosConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      self,
+      ...
+    }:
     let
       paths = import "${self}/paths.nix" self;
-      mkHostVms =
-        import "${paths.microvmsLib}/microvm-host-vms.nix" { inherit lib; };
-    in lib.mkIf config.profiles.gaming-workstation {
+      mkHostVms = import "${paths.microvmsLib}/microvm-host-vms.nix" { inherit lib; };
+    in
+    lib.mkIf config.profiles.gaming-workstation {
       # Inherit linux-desktop profile
       profiles.linux-desktop = true;
 
@@ -26,9 +33,7 @@
       hardware.display = {
         edid.packages = [
           (pkgs.runCommand "tv-edid" { } ''
-            install -Dm444 ${
-              ../hardware/edid/tv.bin
-            } $out/lib/firmware/edid/tv.bin
+            install -Dm444 ${../hardware/edid/tv.bin} $out/lib/firmware/edid/tv.bin
           '')
         ];
         outputs."DP-3" = {
@@ -48,10 +53,8 @@
         enable = true;
         prime = {
           enable = true;
-          mode =
-            "offload"; # On-demand NVIDIA, powers down when idle to save power
-          amdgpuBusId =
-            "PCI:17:0:0"; # AMD Radeon Graphics (integrated with 9700X)
+          mode = "offload"; # On-demand NVIDIA, powers down when idle to save power
+          amdgpuBusId = "PCI:17:0:0"; # AMD Radeon Graphics (integrated with 9700X)
           nvidiaBusId = "PCI:1:0:0"; # NVIDIA RTX 4070
         };
       };
@@ -95,16 +98,17 @@
       # reboots until a cold power drain. Remove this pin once a newer firmware
       # fixes WoWLAN resume.
       hardware.firmware = [
-        (lib.hiPrio (pkgs.runCommand "rtw8852c-firmware-0.27.129.4" { } ''
-          mkdir -p $out/lib/firmware/rtw89
-          cp ${
-            pkgs.fetchurl {
-              url =
-                "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261019/rtw89/rtw8852c_fw-2.bin";
-              hash = "sha256-kW6H0UcLzlQAcS9T1BmuaKD0TYWGcMV+EY1PCx2JxbQ=";
-            }
-          } $out/lib/firmware/rtw89/rtw8852c_fw-2.bin
-        ''))
+        (lib.hiPrio (
+          pkgs.runCommand "rtw8852c-firmware-0.27.129.4" { } ''
+            mkdir -p $out/lib/firmware/rtw89
+            cp ${
+              pkgs.fetchurl {
+                url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20261019/rtw89/rtw8852c_fw-2.bin";
+                hash = "sha256-kW6H0UcLzlQAcS9T1BmuaKD0TYWGcMV+EY1PCx2JxbQ=";
+              }
+            } $out/lib/firmware/rtw89/rtw8852c_fw-2.bin
+          ''
+        ))
       ];
 
       # Enable Wake-on-WLAN for WiFi (wlp7s0 / phy0)
@@ -156,24 +160,33 @@
         settings = {
           gui.user = "alexbn";
           devices = {
-            wsl.id =
-              "ZMVBMAF-ECJRLYM-KBFUCH5-UN767I7-RSCOMVH-KHKDX7O-WEQ7FZX-EHIY5QC";
-            media.id =
-              "RQVTHCZ-YKZ5AE7-6RYLBJU-IOY3RTK-DNBO4Y3-5ECHJ3H-UTPF4O5-XDTRRQ2";
-            android.id =
-              "7YL7JYC-SPRWDET-MUI4UFO-FPUYPWQ-RNFBO4V-YDSOCAH-XVDAELW-IQOKGQJ";
+            wsl.id = "ZMVBMAF-ECJRLYM-KBFUCH5-UN767I7-RSCOMVH-KHKDX7O-WEQ7FZX-EHIY5QC";
+            media.id = "RQVTHCZ-YKZ5AE7-6RYLBJU-IOY3RTK-DNBO4Y3-5ECHJ3H-UTPF4O5-XDTRRQ2";
+            android.id = "7YL7JYC-SPRWDET-MUI4UFO-FPUYPWQ-RNFBO4V-YDSOCAH-XVDAELW-IQOKGQJ";
           };
           folders."obsidian-vault" = {
             path = "/home/alexbn/Documents/obsidian-vault";
-            devices = [ "wsl" "media" "android" ];
+            devices = [
+              "wsl"
+              "media"
+              "android"
+            ];
           };
         };
       };
     };
 
-  homeConfig = { osConfig, lib, pkgs, ... }:
-    let monitors = osConfig.myConfig.monitors;
-    in let
+  homeConfig =
+    {
+      osConfig,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      monitors = osConfig.myConfig.monitors;
+    in
+    let
       primaryMonitor = builtins.head (builtins.filter (m: m.primary) monitors);
       virtualOutput = "DP-3";
       toKanshiOutput = m: {
@@ -185,16 +198,19 @@
         criteria = name;
         status = "disable";
       };
-    in lib.mkIf osConfig.profiles.gaming-workstation {
+    in
+    lib.mkIf osConfig.profiles.gaming-workstation {
       services.kanshi = {
-        enable =
-          builtins.elem osConfig.myConfig.desktop [ "mangowc" "sway" "river" ];
+        enable = builtins.elem osConfig.myConfig.desktop [
+          "mangowc"
+          "sway"
+          "river"
+        ];
         settings = [
           {
             profile = {
               name = "coding";
-              outputs = (map toKanshiOutput monitors)
-                ++ [ (disableOutput virtualOutput) ];
+              outputs = (map toKanshiOutput monitors) ++ [ (disableOutput virtualOutput) ];
             };
           }
           {
@@ -209,11 +225,13 @@
           {
             profile = {
               name = "gaming";
-              outputs = (map (m: disableOutput m.name) monitors) ++ [{
-                criteria = virtualOutput;
-                status = "enable";
-                adaptiveSync = false;
-              }];
+              outputs = (map (m: disableOutput m.name) monitors) ++ [
+                {
+                  criteria = virtualOutput;
+                  status = "enable";
+                  adaptiveSync = false;
+                }
+              ];
             };
           }
           {

@@ -1,8 +1,19 @@
 {
-  homeConfig = { config, lib, pkgs, userProfiles ? [ ], ... }:
-    let cfg = config.yaak;
-    in {
-      options.yaak = { enable = lib.mkEnableOption "Yaak configuration"; };
+  homeConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      userProfiles ? [ ],
+      ...
+    }:
+    let
+      cfg = config.yaak;
+    in
+    {
+      options.yaak = {
+        enable = lib.mkEnableOption "Yaak configuration";
+      };
 
       config = lib.mkMerge [
         (lib.mkIf (builtins.elem "backend-developer" userProfiles) {

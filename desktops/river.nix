@@ -1,56 +1,74 @@
 {
-  nixosConfig = { pkgs, ... }: {
-    imports = [ ./common/wayland.nix ./common/wlroots.nix ];
-    environment.systemPackages = with pkgs; [ river-classic ];
+  nixosConfig =
+    { pkgs, ... }:
+    {
+      imports = [
+        ./common/wayland.nix
+        ./common/wlroots.nix
+      ];
+      environment.systemPackages = with pkgs; [ river-classic ];
 
-    programs.river-classic = { enable = true; };
-
-    programs.uwsm = {
-      enable = true;
-      waylandCompositors.river = {
-        binPath = "/run/current-system/sw/bin/river";
-        prettyName = "River";
-        comment = "River compositor with UWSM";
-      };
-    };
-
-    qt = { enable = true; };
-
-    programs.xwayland.enable = true;
-
-    environment.sessionVariables = {
-      XDG_CURRENT_DESKTOP = "river";
-      XDG_SESSION_DESKTOP = "river";
-    };
-
-    xdg.portal = {
-      enable = true;
-      wlr.enable = true;
-      extraPortals =
-        [ pkgs.xdg-desktop-portal-gtk pkgs.xdg-desktop-portal-wlr ];
-      config.common.default = [ "wlr" ];
-      xdgOpenUsePortal = true;
-    };
-
-    displayManager = {
-      enable = true;
-      autoLogin = {
+      programs.river-classic = {
         enable = true;
-        command =
-          "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- ${pkgs.river-classic}/bin/river";
       };
+
+      programs.uwsm = {
+        enable = true;
+        waylandCompositors.river = {
+          binPath = "/run/current-system/sw/bin/river";
+          prettyName = "River";
+          comment = "River compositor with UWSM";
+        };
+      };
+
+      qt = {
+        enable = true;
+      };
+
+      programs.xwayland.enable = true;
+
+      environment.sessionVariables = {
+        XDG_CURRENT_DESKTOP = "river";
+        XDG_SESSION_DESKTOP = "river";
+      };
+
+      xdg.portal = {
+        enable = true;
+        wlr.enable = true;
+        extraPortals = [
+          pkgs.xdg-desktop-portal-gtk
+          pkgs.xdg-desktop-portal-wlr
+        ];
+        config.common.default = [ "wlr" ];
+        xdgOpenUsePortal = true;
+      };
+
+      displayManager = {
+        enable = true;
+        autoLogin = {
+          enable = true;
+          command = "${pkgs.coreutils}/bin/env UWSM_SILENT_START=1 ${pkgs.uwsm}/bin/uwsm start -g -1 -- ${pkgs.river-classic}/bin/river";
+        };
+      };
+
+      system.nixos.tags = [ "river" ];
     };
 
-    system.nixos.tags = [ "river" ];
-  };
-
-  homeConfig = { pkgs, config, lib, osConfig, ... }:
+  homeConfig =
+    {
+      pkgs,
+      config,
+      lib,
+      osConfig,
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       monitors = osConfig.myConfig.monitors;
       colors = theme.themeColors;
       background = theme.wallpaper;
-    in {
+    in
+    {
       imports = [ ./common/linux-desktop.nix ];
 
       # Enable hypridle with theme wallpaper
@@ -61,7 +79,11 @@
         displayOnCommand = "${pkgs.wlopm}/bin/wlopm --on '*'";
       };
 
-      home.packages = with pkgs; [ river-classic river-bsp-layout wlr-randr ];
+      home.packages = with pkgs; [
+        river-classic
+        river-bsp-layout
+        wlr-randr
+      ];
 
       waybar.sessionTarget = "river-session.target";
 
@@ -89,12 +111,9 @@
           set-repeat = "50 300";
 
           # Set border colors
-          border-color-focused =
-            lib.mkForce "0x${builtins.substring 1 6 colors.active_border}";
-          border-color-unfocused =
-            lib.mkForce "0x${builtins.substring 1 6 colors.inactive_border}";
-          border-color-urgent =
-            lib.mkForce "0x${builtins.substring 1 6 colors.locked_active}";
+          border-color-focused = lib.mkForce "0x${builtins.substring 1 6 colors.active_border}";
+          border-color-unfocused = lib.mkForce "0x${builtins.substring 1 6 colors.inactive_border}";
+          border-color-urgent = lib.mkForce "0x${builtins.substring 1 6 colors.locked_active}";
           border-width = 2;
 
           # Set the default layout generator
@@ -107,19 +126,14 @@
               "Alt T" = "spawn ghostty";
               "Alt B" = "spawn brave";
               "Alt C" = "spawn code";
-              "Alt D" =
-                "spawn 'rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi'";
-              "Alt+Shift P" =
-                "spawn '$HOME/.local/bin/powermenu powermenu-${theme.name}'";
-              "Alt+Shift T" =
-                "spawn '$HOME/.local/bin/themeselector powermenu-${theme.name}'";
-              "Alt+Shift W" =
-                "spawn '$HOME/.local/bin/wallpaper ${theme.name}'";
+              "Alt D" = "spawn 'rofi -show drun -theme $HOME/.config/rofi/themes/colors/${theme.name}.rasi'";
+              "Alt+Shift P" = "spawn '$HOME/.local/bin/powermenu powermenu-${theme.name}'";
+              "Alt+Shift T" = "spawn '$HOME/.local/bin/themeselector powermenu-${theme.name}'";
+              "Alt+Shift W" = "spawn '$HOME/.local/bin/wallpaper ${theme.name}'";
               "Alt I" = "spawn '$HOME/.local/bin/keybindings ${theme.name}'";
 
               # Screenshot
-              "Alt P" =
-                "spawn 'sh -c \"grim -g \\\"$(slurp -d)\\\" - | wl-copy\"'";
+              "Alt P" = "spawn 'sh -c \"grim -g \\\"$(slurp -d)\\\" - | wl-copy\"'";
 
               # Lock screen
               "Control+Alt L" = "spawn 'hyprlock'";
@@ -213,34 +227,28 @@
               "Alt+Control minus" = "toggle-focused-tags 1048576";
 
               # Media keys in normal mode
-              "None XF86AudioRaiseVolume" =
-                "spawn 'pactl set-sink-volume @DEFAULT_SINK@ +10%'";
-              "None XF86AudioLowerVolume" =
-                "spawn 'pactl set-sink-volume @DEFAULT_SINK@ -10%'";
-              "None XF86AudioMute" =
-                "spawn 'pactl set-sink-mute @DEFAULT_SINK@ toggle'";
-              "None XF86AudioMicMute" =
-                "spawn 'pactl set-source-mute @DEFAULT_SOURCE@ toggle'";
+              "None XF86AudioRaiseVolume" = "spawn 'pactl set-sink-volume @DEFAULT_SINK@ +10%'";
+              "None XF86AudioLowerVolume" = "spawn 'pactl set-sink-volume @DEFAULT_SINK@ -10%'";
+              "None XF86AudioMute" = "spawn 'pactl set-sink-mute @DEFAULT_SINK@ toggle'";
+              "None XF86AudioMicMute" = "spawn 'pactl set-source-mute @DEFAULT_SOURCE@ toggle'";
               "None XF86MonBrightnessUp" = "spawn 'brightnessctl set +5%'";
               "None XF86MonBrightnessDown" = "spawn 'brightnessctl set 5%-'";
             };
 
             # Media keys for both normal and locked modes
             locked = {
-              "None XF86AudioRaiseVolume" =
-                "spawn 'pactl set-sink-volume @DEFAULT_SINK@ +10%'";
-              "None XF86AudioLowerVolume" =
-                "spawn 'pactl set-sink-volume @DEFAULT_SINK@ -10%'";
-              "None XF86AudioMute" =
-                "spawn 'pactl set-sink-mute @DEFAULT_SINK@ toggle'";
-              "None XF86AudioMicMute" =
-                "spawn 'pactl set-source-mute @DEFAULT_SOURCE@ toggle'";
+              "None XF86AudioRaiseVolume" = "spawn 'pactl set-sink-volume @DEFAULT_SINK@ +10%'";
+              "None XF86AudioLowerVolume" = "spawn 'pactl set-sink-volume @DEFAULT_SINK@ -10%'";
+              "None XF86AudioMute" = "spawn 'pactl set-sink-mute @DEFAULT_SINK@ toggle'";
+              "None XF86AudioMicMute" = "spawn 'pactl set-source-mute @DEFAULT_SOURCE@ toggle'";
               "None XF86MonBrightnessUp" = "spawn 'brightnessctl set +5%'";
               "None XF86MonBrightnessDown" = "spawn 'brightnessctl set 5%-'";
             };
 
             # Passthrough mode
-            passthrough = { "Alt F11" = "enter-mode normal"; };
+            passthrough = {
+              "Alt F11" = "enter-mode normal";
+            };
           };
 
           # Mouse bindings
@@ -260,11 +268,11 @@
 
           # Output configuration
           ${pkgs.wlr-randr}/bin/wlr-randr ${
-            lib.concatMapStringsSep " " (m:
-              "--output ${m.name} --scale ${toString m.scale} --pos ${
-                toString m.x
-              },${toString m.y}" + lib.optionalString (m.transform != 0)
-              " --transform ${toString (360 - m.transform)}") monitors
+            lib.concatMapStringsSep " " (
+              m:
+              "--output ${m.name} --scale ${toString m.scale} --pos ${toString m.x},${toString m.y}"
+              + lib.optionalString (m.transform != 0) " --transform ${toString (360 - m.transform)}"
+            ) monitors
           }
 
           # Server Side Decorations (SSD) rules for border visibility

@@ -1,7 +1,15 @@
 {
-  homeConfig = { config, lib, homeDirectory, ... }:
-    let cfg = config.obsidian;
-    in {
+  homeConfig =
+    {
+      config,
+      lib,
+      homeDirectory,
+      ...
+    }:
+    let
+      cfg = config.obsidian;
+    in
+    {
       options.obsidian = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -23,16 +31,19 @@
       };
 
       config = lib.mkIf cfg.enable {
-        home.activation.ensureObsidianDir =
-          lib.hm.dag.entryBefore [ "obsidian" ] ''
-            mkdir -p "${homeDirectory}/.config/obsidian"
-          '';
+        home.activation.ensureObsidianDir = lib.hm.dag.entryBefore [ "obsidian" ] ''
+          mkdir -p "${homeDirectory}/.config/obsidian"
+        '';
 
         programs.obsidian = {
           enable = true;
           vaults."${lib.removePrefix "${homeDirectory}/" cfg.vaultPath}" = {
             enable = true;
-            settings = { appearance = { cssTheme = cfg.theme; }; };
+            settings = {
+              appearance = {
+                cssTheme = cfg.theme;
+              };
+            };
           };
         };
       };

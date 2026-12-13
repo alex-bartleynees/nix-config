@@ -1,50 +1,65 @@
 {
-  nixosConfig = { config, lib, pkgs, inputs, ... }: {
-    imports = [ inputs.umbriel.nixosModules.default ];
+  nixosConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      inputs,
+      ...
+    }:
+    {
+      imports = [ inputs.umbriel.nixosModules.default ];
 
-    programs.umbriel.enable = true;
-    programs.xwayland.enable = true;
+      programs.umbriel.enable = true;
+      programs.xwayland.enable = true;
 
-    qt.enable = true;
+      qt.enable = true;
 
-    xdg.portal = {
-      enable = true;
-      xdgOpenUsePortal = true;
-    };
-
-    # Noctalia power profile controls (avoid conflict with TLP on laptops)
-    services.power-profiles-daemon.enable =
-      lib.mkDefault (!config.services.tlp.enable);
-
-    # Wayland environment without WLR_DRM_NO_ATOMIC so HDR, VRR, tearing, and direct scanout work
-    environment.sessionVariables = {
-      NIXOS_OZONE_WL = "1";
-      XDG_SESSION_TYPE = "wayland";
-      GTK_USE_PORTAL = "1";
-      XCURSOR_SIZE = "24";
-      XCURSOR_THEME = "Adwaita";
-    };
-
-    environment.systemPackages = with pkgs; [
-      libsecret
-      udiskie
-      pulseaudio
-      gsettings-desktop-schemas
-      adwaita-icon-theme
-    ];
-
-    displayManager = {
-      enable = true;
-      autoLogin = {
+      xdg.portal = {
         enable = true;
-        command = "${config.programs.umbriel.package}/bin/start-umbriel";
+        xdgOpenUsePortal = true;
       };
+
+      # Noctalia power profile controls (avoid conflict with TLP on laptops)
+      services.power-profiles-daemon.enable = lib.mkDefault (!config.services.tlp.enable);
+
+      # Wayland environment without WLR_DRM_NO_ATOMIC so HDR, VRR, tearing, and direct scanout work
+      environment.sessionVariables = {
+        NIXOS_OZONE_WL = "1";
+        XDG_SESSION_TYPE = "wayland";
+        GTK_USE_PORTAL = "1";
+        XCURSOR_SIZE = "24";
+        XCURSOR_THEME = "Adwaita";
+      };
+
+      environment.systemPackages = with pkgs; [
+        libsecret
+        udiskie
+        pulseaudio
+        gsettings-desktop-schemas
+        adwaita-icon-theme
+      ];
+
+      displayManager = {
+        enable = true;
+        autoLogin = {
+          enable = true;
+          command = "${config.programs.umbriel.package}/bin/start-umbriel";
+        };
+      };
+
+      system.nixos.tags = [ "umbriel" ];
     };
 
-    system.nixos.tags = [ "umbriel" ];
-  };
-
-  homeConfig = { pkgs, lib, config, inputs, osConfig, ... }:
+  homeConfig =
+    {
+      pkgs,
+      lib,
+      config,
+      inputs,
+      osConfig,
+      ...
+    }:
     let
       theme = osConfig.myConfig.theme;
       monitors = osConfig.myConfig.monitors;
@@ -53,37 +68,52 @@
 
       toTransform = t: if t == 0 then "normal" else toString (360 - t);
 
-      generatedOutputs = (builtins.listToAttrs (map (m: {
-        name = m.name;
-        value = {
-          enabled = true;
-          focus_at_startup = m.primary;
-          mode =
-            "${toString m.width}x${toString m.height}@${toString m.refresh}";
-          position = [ m.x m.y ];
-          scale = m.scale;
-          transform = toTransform m.transform;
-          vrr = if m.vrr then "fullscreen" else "disabled";
-          tearing = m.vrr;
-          hdr = if m.hdr then "auto" else "off";
+      generatedOutputs =
+        (builtins.listToAttrs (
+          map (m: {
+            name = m.name;
+            value = {
+              enabled = true;
+              focus_at_startup = m.primary;
+              mode = "${toString m.width}x${toString m.height}@${toString m.refresh}";
+              position = [
+                m.x
+                m.y
+              ];
+              scale = m.scale;
+              transform = toTransform m.transform;
+              vrr = if m.vrr then "fullscreen" else "disabled";
+              tearing = m.vrr;
+              hdr = if m.hdr then "auto" else "off";
+            };
+          }) monitors
+        ))
+        // lib.optionalAttrs (virtualDisplay != null) {
+          ${virtualDisplay} = {
+            enabled = false;
+          };
         };
-      }) monitors)) // lib.optionalAttrs (virtualDisplay != null) {
-        ${virtualDisplay} = { enabled = false; };
-      };
 
-      workspaceBinds = builtins.listToAttrs (lib.concatMap (i:
-        let key = toString (if i == 10 then 0 else i);
-        in [
-          {
-            name = "Mod+${key}";
-            value = "workspace-switch --index ${toString i}";
-          }
-          {
-            name = "Mod+Shift+${key}";
-            value = "window-move-to-workspace --index ${toString i}";
-          }
-        ]) (lib.range 1 10));
-    in {
+      workspaceBinds = builtins.listToAttrs (
+        lib.concatMap (
+          i:
+          let
+            key = toString (if i == 10 then 0 else i);
+          in
+          [
+            {
+              name = "Mod+${key}";
+              value = "workspace-switch --index ${toString i}";
+            }
+            {
+              name = "Mod+Shift+${key}";
+              value = "window-move-to-workspace --index ${toString i}";
+            }
+          ]
+        ) (lib.range 1 10)
+      );
+    in
+    {
       imports = [
         ./common/linux-desktop.nix
         inputs.umbriel.homeModules.default
@@ -114,7 +144,11 @@
             lock_before_suspend = true;
           };
           idle = {
-            behavior_order = [ "lock" "screen-off" "lock-and-suspend" ];
+            behavior_order = [
+              "lock"
+              "screen-off"
+              "lock-and-suspend"
+            ];
             behavior = {
               lock = {
                 enabled = true;
@@ -135,12 +169,14 @@
           };
           plugins = {
             enabled = [ "noctalia/umbriel-companion" ];
-            source = [{
-              name = "official";
-              kind = "path";
-              location = "${inputs.noctalia-plugins}";
-              enabled = true;
-            }];
+            source = [
+              {
+                name = "official";
+                kind = "path";
+                location = "${inputs.noctalia-plugins}";
+                enabled = true;
+              }
+            ];
           };
           widget = {
             umbriel-layout = {
@@ -168,7 +204,12 @@
             };
           };
           bar.default = {
-            start = [ "launcher" "wallpaper" "workspaces" "umbriel-layout" ];
+            start = [
+              "launcher"
+              "wallpaper"
+              "workspaces"
+              "umbriel-layout"
+            ];
             center = [ "clock" ];
             end = [
               "media"
@@ -184,11 +225,17 @@
               "control-center"
               "session"
             ];
-            capsule_group = [{
-              id = "sysmon";
-              enabled = true;
-              members = [ "cpu" "ram" "disk" ];
-            }];
+            capsule_group = [
+              {
+                id = "sysmon";
+                enabled = true;
+                members = [
+                  "cpu"
+                  "ram"
+                  "disk"
+                ];
+              }
+            ];
           };
         };
       };
@@ -232,7 +279,12 @@
           layout = {
             mode = "scrolling";
             gap = 10;
-            extent_presets = [ 0.333 0.5 0.667 1.0 ];
+            extent_presets = [
+              0.333
+              0.5
+              0.667
+              1.0
+            ];
             scrolling.default_extent_fraction = 1.0;
           };
 
@@ -248,7 +300,9 @@
               tap = true;
               natural_scroll = true;
             };
-            focus = { follows_mouse = "sloppy"; };
+            focus = {
+              follows_mouse = "sloppy";
+            };
           };
 
           output = generatedOutputs;
@@ -314,8 +368,7 @@
               };
             }
             {
-              match.title =
-                "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
+              match.title = "^(Bitwarden|_crx_nngceckbapebfimnlniiiahkandclblb|Extension: \\(Bitwarden.*)$";
               default_floating = true;
               default_floating_size_px = {
                 width = 400;
@@ -326,15 +379,13 @@
 
           layer_rule = [
             {
-              match.namespace = ''
-                ^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'';
+              match.namespace = ''^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^"]*)$'';
               blur = true;
               blur_ignore_alpha = 0.4;
               blur_popups = true;
             }
             {
-              match.namespace =
-                "^noctalia-(notification|dock|panel|attached-panel|osd)$";
+              match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
               blur_optimized = false;
             }
           ];
@@ -494,7 +545,8 @@
               allow_when_inhibited = true;
               repeat = false;
             };
-          } // workspaceBinds;
+          }
+          // workspaceBinds;
         };
       };
     };

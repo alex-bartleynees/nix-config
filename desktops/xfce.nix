@@ -1,38 +1,45 @@
 {
-  nixosConfig = { pkgs, ... }: {
-    environment.systemPackages = with pkgs; [
-      xfce4-whiskermenu-plugin
-      xfce4-pulseaudio-plugin
-      xfce4-cpugraph-plugin
-      xfce4-battery-plugin
-      lightdm-gtk-greeter
-      elementary-xfce-icon-theme
-    ];
+  nixosConfig =
+    { pkgs, ... }:
+    {
+      environment.systemPackages = with pkgs; [
+        xfce4-whiskermenu-plugin
+        xfce4-pulseaudio-plugin
+        xfce4-cpugraph-plugin
+        xfce4-battery-plugin
+        lightdm-gtk-greeter
+        elementary-xfce-icon-theme
+      ];
 
-    services.xserver = {
-      enable = true;
-      desktopManager.xfce.enable = true;
-
-      displayManager.lightdm = {
+      services.xserver = {
         enable = true;
-        greeters.gtk = { enable = true; };
+        desktopManager.xfce.enable = true;
+
+        displayManager.lightdm = {
+          enable = true;
+          greeters.gtk = {
+            enable = true;
+          };
+        };
+      };
+
+      services.picom = {
+        enable = true;
+        fade = true;
+        inactiveOpacity = 0.7;
+        shadow = true;
+        fadeDelta = 4;
+        backend = "glx";
+        vSync = true;
       };
     };
 
-    services.picom = {
-      enable = true;
-      fade = true;
-      inactiveOpacity = 0.7;
-      shadow = true;
-      fadeDelta = 4;
-      backend = "glx";
-      vSync = true;
-    };
-  };
-
-  homeConfig = { osConfig, ... }:
-    let theme = osConfig.myConfig.theme;
-    in {
+  homeConfig =
+    { osConfig, ... }:
+    let
+      theme = osConfig.myConfig.theme;
+    in
+    {
       ghostty = {
         enable = true;
         theme = theme.ghosttyTheme or theme.name;
@@ -52,4 +59,3 @@
       stylix.targets.vscode.enable = false;
     };
 }
-

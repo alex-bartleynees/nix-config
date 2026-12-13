@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "kanagawa";
   wallpaper = "${inputs.dotfiles}/backgrounds/kanagawa.jpg";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/kanagawa.yaml";

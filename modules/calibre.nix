@@ -1,7 +1,16 @@
 {
-  homeConfig = { config, lib, pkgs, userProfiles ? [ ], ... }:
-    let cfg = config.calibre;
-    in {
+  homeConfig =
+    {
+      config,
+      lib,
+      pkgs,
+      userProfiles ? [ ],
+      ...
+    }:
+    let
+      cfg = config.calibre;
+    in
+    {
       options.calibre = {
         enable = lib.mkEnableOption "Calibre configuration";
       };

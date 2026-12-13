@@ -1,10 +1,17 @@
-{ config, lib, pkgs, users, self, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  users,
+  self,
+  ...
+}:
 let
   paths = import "${self}/paths.nix" self;
-  mkHostVms =
-    import "${paths.microvmsLib}/microvm-host-vms.nix" { inherit lib; };
+  mkHostVms = import "${paths.microvmsLib}/microvm-host-vms.nix" { inherit lib; };
   primaryUser = (builtins.head users).username;
-in lib.mkIf config.profiles.media-server {
+in
+lib.mkIf config.profiles.media-server {
   # Inherit linux-desktop profile
   profiles.linux-desktop = true;
 
@@ -55,12 +62,17 @@ in lib.mkIf config.profiles.media-server {
 
   # Static IP configuration for media server
   networking = {
-    interfaces.eno1.ipv4.addresses = [{
-      address = "192.168.0.169";
-      prefixLength = 24;
-    }];
+    interfaces.eno1.ipv4.addresses = [
+      {
+        address = "192.168.0.169";
+        prefixLength = 24;
+      }
+    ];
     defaultGateway = "192.168.0.1";
-    nameservers = [ "192.168.0.1" "8.8.8.8" ];
+    nameservers = [
+      "192.168.0.1"
+      "8.8.8.8"
+    ];
 
     # Firewall configuration for Docker networking
     firewall = {
@@ -199,18 +211,22 @@ in lib.mkIf config.profiles.media-server {
         forceGroup = "users";
       };
     };
-    systemd = { mountRequirements = [ "mnt-jellyfin\\x2dpool.mount" ]; };
+    systemd = {
+      mountRequirements = [ "mnt-jellyfin\\x2dpool.mount" ];
+    };
   };
 
   home-manager.users.${primaryUser} = {
     # Disable hypridle — media server must never lock, suspend, or hibernate
     hypridle.enable = lib.mkForce false;
 
-    wayland.windowManager.hyprland.settings.window_rule = [{
-      name = "moonlight-fullscreen";
-      match.class = "^(com.moonlight_stream.Moonlight)$";
-      fullscreen = true;
-    }];
+    wayland.windowManager.hyprland.settings.window_rule = [
+      {
+        name = "moonlight-fullscreen";
+        match.class = "^(com.moonlight_stream.Moonlight)$";
+        fullscreen = true;
+      }
+    ];
 
     systemd.user.services.moonlight = {
       Unit = {
@@ -225,7 +241,9 @@ in lib.mkIf config.profiles.media-server {
         Restart = "on-failure";
         RestartSec = 3;
       };
-      Install = { WantedBy = [ "graphical-session.target" ]; };
+      Install = {
+        WantedBy = [ "graphical-session.target" ];
+      };
     };
   };
 
@@ -244,7 +262,10 @@ in lib.mkIf config.profiles.media-server {
   microvmHost = {
     enable = true;
     externalInterface = "eno1";
-    vms = mkHostVms [ "agent-vm" "wiki-vm" ];
+    vms = mkHostVms [
+      "agent-vm"
+      "wiki-vm"
+    ];
   };
 
   # Syncthing - sync the Obsidian vault with desktop and wsl
@@ -276,16 +297,17 @@ in lib.mkIf config.profiles.media-server {
     settings = {
       gui.user = "alexbn";
       devices = {
-        desktop.id =
-          "H5XLOT2-MRE2ZF7-5SM7FHW-Y56VK6Y-3H7B5LF-3DDYVZC-MP5R2GK-ZI4ZEQB";
-        wsl.id =
-          "ZMVBMAF-ECJRLYM-KBFUCH5-UN767I7-RSCOMVH-KHKDX7O-WEQ7FZX-EHIY5QC";
-        android.id =
-          "7YL7JYC-SPRWDET-MUI4UFO-FPUYPWQ-RNFBO4V-YDSOCAH-XVDAELW-IQOKGQJ";
+        desktop.id = "H5XLOT2-MRE2ZF7-5SM7FHW-Y56VK6Y-3H7B5LF-3DDYVZC-MP5R2GK-ZI4ZEQB";
+        wsl.id = "ZMVBMAF-ECJRLYM-KBFUCH5-UN767I7-RSCOMVH-KHKDX7O-WEQ7FZX-EHIY5QC";
+        android.id = "7YL7JYC-SPRWDET-MUI4UFO-FPUYPWQ-RNFBO4V-YDSOCAH-XVDAELW-IQOKGQJ";
       };
       folders."obsidian-vault" = {
         path = "/home/alexbn/projects/obsidian-vault";
-        devices = [ "desktop" "wsl" "android" ];
+        devices = [
+          "desktop"
+          "wsl"
+          "android"
+        ];
       };
     };
   };

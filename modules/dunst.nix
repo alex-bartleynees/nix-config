@@ -1,7 +1,10 @@
 {
-  homeConfig = { config, lib, ... }:
-    let cfg = config.dunst;
-    in {
+  homeConfig =
+    { config, lib, ... }:
+    let
+      cfg = config.dunst;
+    in
+    {
       options.dunst = {
         enable = lib.mkOption {
           type = lib.types.bool;

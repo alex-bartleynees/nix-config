@@ -1,7 +1,16 @@
 {
-  homeConfig = { config, pkgs, lib, userProfiles ? [ ], ... }:
-    let cfg = config.rider;
-    in {
+  homeConfig =
+    {
+      config,
+      pkgs,
+      lib,
+      userProfiles ? [ ],
+      ...
+    }:
+    let
+      cfg = config.rider;
+    in
+    {
       options.rider = {
         enable = lib.mkOption {
           type = lib.types.bool;

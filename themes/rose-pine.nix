@@ -1,4 +1,5 @@
-{ inputs, pkgs, ... }: {
+{ inputs, pkgs, ... }:
+{
   name = "rose-pine";
   wallpaper = "${inputs.dotfiles}/backgrounds/min-linux.jpg";
   base16Scheme = "${pkgs.base16-schemes}/share/themes/rose-pine.yaml";

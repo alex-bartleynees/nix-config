@@ -1,1 +1,5 @@
-[ "dev-vm" "agent-vm" "wiki-vm" ]
+[
+  "dev-vm"
+  "agent-vm"
+  "wiki-vm"
+]
