@@ -73,7 +73,7 @@ in {
       };
     };
 
-  homeConfig = { inputs, osConfig, lib, pkgs, username, ... }:
+  homeConfig = { config, inputs, osConfig, lib, pkgs, username, ... }:
     let
       streaming = (osConfig.gaming or { }).streaming or { };
       pCfg = streaming.polaris or { };
@@ -86,8 +86,31 @@ in {
       polarisPkg = pkgs.polaris-stream.override {
         cudaSupport = pCfg.cudaSupport or false;
       };
+      shadowedPackages = [ pkgs.util-linux ]
+        ++ lib.optional ((osConfig.programs.steam or { }).enable or false)
+        pkgs.steam;
+      filterHomePackages = value:
+        if (value._type or null) == "if" then
+          value // { content = filterHomePackages value.content; }
+        else if (value._type or null) == "merge" then
+          value // { contents = map filterHomePackages value.contents; }
+        else if value ? home && value.home ? packages
+        && builtins.isList value.home.packages then
+          value // {
+            home = value.home // {
+              packages = lib.filter (p: !(builtins.elem p shadowedPackages))
+                value.home.packages;
+            };
+          }
+        else
+          value;
+
+      # Strip util-linux and plain pkgs.steam so they don't shadow system login/Steam
+      polarisHomeModule = { config, lib, pkgs, ... }@args:
+        let upstream = inputs.polaris.homeModules.default args;
+        in upstream // { config = filterHomePackages upstream.config; };
     in {
-      imports = [ inputs.polaris.homeModules.default ];
+      imports = [ polarisHomeModule ];
 
       config = lib.mkIf enabled {
         services.polaris = {
@@ -100,10 +123,12 @@ in {
           } // (pCfg.environment or { });
         };
 
-        # Upstream polaris homeModule adds unwrapped pkgs.steam, shadowing NixOS's wrapped Steam (extraCompatPackages)
-        home.packages =
-          lib.optional ((osConfig.programs.steam or { }).enable or false)
-          (lib.hiPrio osConfig.programs.steam.package);
+        assertions = [{
+          assertion = !(lib.any (p: builtins.elem p config.home.packages)
+            shadowedPackages);
+          message =
+            "polaris: util-linux or plain pkgs.steam leaked into home.packages; update polarisHomeModule filter";
+        }];
       };
     };
 }
