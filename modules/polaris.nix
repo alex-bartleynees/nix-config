@@ -12,6 +12,34 @@ let
       height = builtins.fromJSON (builtins.elemAt dims 2);
       refresh = builtins.fromJSON fpsPart;
     };
+
+  # Force Polaris onto its persistent systemd-inhibit fallback (dbus-send disconnects immediately)
+  wrapPolaris =
+    pkgs: polarisPkg:
+    let
+      dbusSendShim = pkgs.writeShellScriptBin "dbus-send" ''
+        for arg in "$@"; do
+          if [ "$arg" = "org.freedesktop.ScreenSaver.Inhibit" ]; then
+            exit 1
+          fi
+        done
+        exec ${pkgs.dbus}/bin/dbus-send "$@"
+      '';
+    in
+    pkgs.symlinkJoin {
+      name = "${polarisPkg.name}-inhibit-fix";
+      paths = [ polarisPkg ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        rm "$out/bin/polaris"
+        makeWrapper "${polarisPkg}/bin/polaris" "$out/bin/polaris" \
+          --prefix PATH : "${dbusSendShim}/bin" \
+          --suffix PATH : "${pkgs.systemd}/bin:${pkgs.coreutils}/bin"
+      '';
+      meta = (polarisPkg.meta or { }) // {
+        mainProgram = "polaris";
+      };
+    };
 in
 {
   nixosConfig =
@@ -29,7 +57,7 @@ in
       enabled = cfg.enable && cfg.streaming.enable && cfg.streaming.backend == "polaris";
       primaryUser = (builtins.head users).username;
       res = parseRes cfg.streaming.resolution;
-      polarisPkg = pkgs.polaris-stream.override { cudaSupport = pCfg.cudaSupport; };
+      polarisPkg = wrapPolaris pkgs (pkgs.polaris-stream.override { cudaSupport = pCfg.cudaSupport; });
     in
     {
       imports = [
@@ -106,9 +134,11 @@ in
         && ((streaming.backend or "sunshine") == "polaris")
         && builtins.elem username ((osConfig.services.polaris or { }).users or [ ]);
       res = parseRes (streaming.resolution or "2560x1440@120");
-      polarisPkg = pkgs.polaris-stream.override {
-        cudaSupport = pCfg.cudaSupport or false;
-      };
+      polarisPkg = wrapPolaris pkgs (
+        pkgs.polaris-stream.override {
+          cudaSupport = pCfg.cudaSupport or false;
+        }
+      );
       shadowedPackages = [
         pkgs.util-linux
       ]

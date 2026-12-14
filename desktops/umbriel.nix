@@ -7,6 +7,15 @@
       inputs,
       ...
     }:
+    let
+      sleepTargets = [
+        "suspend.target"
+        "hibernate.target"
+        "hybrid-sleep.target"
+        "suspend-then-hibernate.target"
+      ];
+      umbrielBin = "${config.programs.umbriel.package}/bin/umbriel";
+    in
     {
       imports = [ inputs.umbriel.nixosModules.default ];
 
@@ -45,6 +54,68 @@
         autoLogin = {
           enable = true;
           command = "${config.programs.umbriel.package}/bin/start-umbriel";
+        };
+      };
+
+      # DPMS-off before suspend to avoid wlroots swapchain commit failures on resume
+      systemd.services.umbriel-pre-sleep = {
+        description = "Turn off Umbriel displays before suspend";
+        before = [ "sleep.target" ];
+        wantedBy = [ "sleep.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = pkgs.writeShellScript "umbriel-pre-sleep" ''
+            for sock in /run/user/*/umbriel-*.sock; do
+              [ -S "$sock" ] || continue
+              user="$(${pkgs.coreutils}/bin/stat -c '%U' "$sock" 2>/dev/null || true)"
+              [ -n "$user" ] || continue
+              ${pkgs.coreutils}/bin/timeout 3 \
+                ${pkgs.util-linux}/bin/runuser -u "$user" -- \
+                ${pkgs.coreutils}/bin/env UMBRIEL_SOCKET="$sock" \
+                ${umbrielBin} msg dpms-off >/dev/null 2>&1 || true
+            done
+          '';
+        };
+      };
+
+      # Bounce VT on resume if wlroots fails DRM swapchain commit (noctalia-dev/umbriel#660)
+      systemd.services.umbriel-resume-recovery = {
+        description = "Recover Umbriel displays after DRM swapchain failure on resume";
+        after = sleepTargets;
+        wantedBy = sleepTargets;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = pkgs.writeShellScript "umbriel-resume-recovery" ''
+            has_umbriel=0
+            for sock in /run/user/*/umbriel-*.sock; do
+              if [ -S "$sock" ]; then
+                has_umbriel=1
+                break
+              fi
+            done
+            [ "$has_umbriel" -eq 1 ] || exit 0
+
+            ${pkgs.coreutils}/bin/sleep 1.5
+            if ! ${pkgs.systemd}/bin/journalctl -t umbriel --since "-4 seconds" --no-pager -q \
+              | ${pkgs.gnugrep}/bin/grep -qE "output '[^']+': failed to commit configured state|Swapchain for output '[^']+' failed test"; then
+              exit 0
+            fi
+
+            orig_vt="$(${pkgs.kbd}/bin/fgconsole 2>/dev/null || true)"
+            case "$orig_vt" in
+              ""|*[!0-9]*) exit 0 ;;
+            esac
+
+            bounce_vt=8
+            if [ "$orig_vt" = "$bounce_vt" ]; then
+              bounce_vt=7
+            fi
+
+            echo "umbriel-resume-recovery: DRM commit failure detected after resume; bouncing VT $orig_vt -> $bounce_vt -> $orig_vt"
+            ${pkgs.kbd}/bin/chvt "$bounce_vt" || exit 0
+            ${pkgs.coreutils}/bin/sleep 0.5
+            ${pkgs.kbd}/bin/chvt "$orig_vt" || true
+          '';
         };
       };
 
