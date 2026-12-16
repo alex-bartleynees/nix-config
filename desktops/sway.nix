@@ -313,7 +313,7 @@
             map (m: {
               name = toSwayRef m;
               value = {
-                mode = "${toString m.width}x${toString m.height}@${toString (builtins.floor m.refresh)}Hz";
+                mode = "${toString m.width}x${toString m.height}@${toString m.refresh}Hz";
                 position = "${toString m.x},${toString m.y}";
                 background = "${background} fill";
               }

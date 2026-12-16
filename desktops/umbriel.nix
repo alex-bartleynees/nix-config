@@ -29,10 +29,6 @@
         xdgOpenUsePortal = true;
       };
 
-      # Noctalia power profile controls (avoid conflict with TLP on laptops)
-      services.power-profiles-daemon.enable = lib.mkDefault (!config.services.tlp.enable);
-
-      # Wayland environment without WLR_DRM_NO_ATOMIC so HDR, VRR, tearing, and direct scanout work
       environment.sessionVariables = {
         NIXOS_OZONE_WL = "1";
         XDG_SESSION_TYPE = "wayland";

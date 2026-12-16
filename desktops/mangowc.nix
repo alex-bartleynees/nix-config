@@ -239,7 +239,7 @@
                 else
                   "name:${m.name}";
             in
-            "${id},width:${toString m.width},height:${toString m.height},refresh:${toString (builtins.floor m.refresh)},x:${toString m.x},y:${toString m.y},scale:${toString m.scale},vrr:${if m.vrr then "1" else "0"},rr:${
+            "${id},width:${toString m.width},height:${toString m.height},refresh:${toString m.refresh},x:${toString m.x},y:${toString m.y},scale:${toString m.scale},vrr:${if m.vrr then "1" else "0"},rr:${
               toString (
                 let
                   q = m.transform / 90;

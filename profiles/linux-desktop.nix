@@ -47,6 +47,7 @@ lib.mkIf config.profiles.linux-desktop {
   services.gnome.gnome-keyring.enable = true;
   services.blueman.enable = true;
   services.upower.enable = true;
+  services.power-profiles-daemon.enable = lib.mkDefault (!config.services.tlp.enable);
   services.acpid.enable = true;
   services.xserver.xkb = {
     layout = "nz";

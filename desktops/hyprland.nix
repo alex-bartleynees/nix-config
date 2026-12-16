@@ -63,11 +63,11 @@
         m:
         {
           output = toRef m;
-          mode = "${toString m.width}x${toString m.height}@${toString (builtins.floor m.refresh)}";
+          mode = "${toString m.width}x${toString m.height}@${toString m.refresh}";
           position = "${toString m.x}x${toString m.y}";
           scale = m.scale;
         }
-        // lib.optionalAttrs m.vrr { vrr = 1; }
+        // lib.optionalAttrs m.vrr { vrr = 2; }
         // lib.optionalAttrs (m.transform != 0) {
           transform = (360 - m.transform) / 90;
         }
@@ -270,7 +270,13 @@
               active_opacity = 1.0;
               inactive_opacity = 1.0;
               blur = {
-                enabled = false;
+                enabled = true;
+                passes = 2;
+                size = 3;
+                noise = 2.0e-2;
+                brightness = 0.9;
+                contrast = 0.9;
+                vibrancy = 0.1;
               };
             };
 
@@ -333,11 +339,7 @@
               disable_hyprland_logo = true;
               enable_swallow = true;
               swallow_regex = "^(ghostty|kitty|alacritty)$";
-              vrr = 1;
-            };
-
-            cursor = {
-              no_hardware_cursors = true;
+              vrr = 2;
             };
 
             xwayland = {

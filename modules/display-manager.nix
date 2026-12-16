@@ -57,6 +57,15 @@ let
       exec ${pkgs.regreet}/bin/regreet "$@"
     '').overrideAttrs
       { inherit (pkgs.regreet) version; };
+
+  # Log cage/wlroots errors to journald (`journalctl -t cage`) and disable atomic KMS only for the greeter
+  regreetSession = pkgs.writeShellScript "regreet-session" ''
+    exec ${pkgs.systemd}/bin/systemd-cat -t cage -- \
+      ${pkgs.coreutils}/bin/env WLR_DRM_NO_ATOMIC=1 \
+      ${pkgs.dbus}/bin/dbus-run-session \
+      ${lib.getExe pkgs.cage} ${lib.escapeShellArgs config.services.displayManager.regreet.cageArgs} -- \
+      ${lib.getExe regreetWrapper}
+  '';
 in
 {
   options.displayManager = {
@@ -85,6 +94,7 @@ in
     (lib.mkIf cfg.enable {
       services.greetd = {
         enable = true;
+        settings.default_session.command = "${regreetSession}";
       };
       security.pam.services.greetd.enable = true;
       security.pam.services.greetd.enableGnomeKeyring = true;
