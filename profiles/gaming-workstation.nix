@@ -199,57 +199,64 @@
         status = "disable";
       };
     in
-    lib.mkIf osConfig.profiles.gaming-workstation {
-      services.kanshi = {
-        enable = builtins.elem osConfig.myConfig.desktop [
-          "mangowc"
-          "sway"
-          "river"
-        ];
-        settings = [
-          {
-            profile = {
-              name = "coding";
-              outputs = (map toKanshiOutput monitors) ++ [ (disableOutput virtualOutput) ];
-            };
-          }
-          {
-            profile = {
-              name = "coding-single";
-              outputs = [
-                (toKanshiOutput primaryMonitor)
-                (disableOutput virtualOutput)
-              ];
-            };
-          }
-          {
-            profile = {
-              name = "gaming";
-              outputs = (map (m: disableOutput m.name) monitors) ++ [
-                {
-                  criteria = virtualOutput;
-                  status = "enable";
-                  adaptiveSync = false;
-                }
-              ];
-            };
-          }
-          {
-            profile = {
-              name = "gaming-single";
-              outputs = [
-                (disableOutput primaryMonitor.name)
-                {
-                  criteria = virtualOutput;
-                  status = "enable";
-                  adaptiveSync = false;
-                }
-              ];
-            };
-          }
-        ];
-      };
+    lib.mkIf osConfig.profiles.gaming-workstation (
+      {
+        services.kanshi = {
+          enable = builtins.elem osConfig.myConfig.desktop [
+            "mangowc"
+            "sway"
+            "river"
+          ];
+          settings = [
+            {
+              profile = {
+                name = "coding";
+                outputs = (map toKanshiOutput monitors) ++ [ (disableOutput virtualOutput) ];
+              };
+            }
+            {
+              profile = {
+                name = "coding-single";
+                outputs = [
+                  (toKanshiOutput primaryMonitor)
+                  (disableOutput virtualOutput)
+                ];
+              };
+            }
+            {
+              profile = {
+                name = "gaming";
+                outputs = (map (m: disableOutput m.name) monitors) ++ [
+                  {
+                    criteria = virtualOutput;
+                    status = "enable";
+                    adaptiveSync = false;
+                  }
+                ];
+              };
+            }
+            {
+              profile = {
+                name = "gaming-single";
+                outputs = [
+                  (disableOutput primaryMonitor.name)
+                  {
+                    criteria = virtualOutput;
+                    status = "enable";
+                    adaptiveSync = false;
+                  }
+                ];
+              };
+            }
+          ];
+        };
 
-      home.packages = with pkgs; [ discord ];
-    };
+        home.packages = with pkgs; [ discord ];
+      }
+      // lib.optionalAttrs ((osConfig.myConfig.desktop or "") == "umbriel") {
+        # All displays on this workstation are wired to the AMD iGPU; keep Umbriel off the
+        # headless NVIDIA dGPU so wlroots avoids cross-GPU swapchains and the dGPU can sleep.
+        programs.umbriel.settings.drm.ignored_pci_addresses = [ "0000:01:00.0" ];
+      }
+    );
 }

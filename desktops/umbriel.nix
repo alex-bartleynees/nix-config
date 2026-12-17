@@ -82,6 +82,37 @@
         serviceConfig = {
           Type = "oneshot";
           ExecStart = pkgs.writeShellScript "umbriel-resume-recovery" ''
+            run_umbriel() {
+              local sock="$1"
+              shift
+              local user
+              user="$(${pkgs.coreutils}/bin/stat -c '%U' "$sock" 2>/dev/null || true)"
+              [ -n "$user" ] || return 1
+              ${pkgs.coreutils}/bin/timeout 3 \
+                ${pkgs.util-linux}/bin/runuser -u "$user" -- \
+                ${pkgs.coreutils}/bin/env UMBRIEL_SOCKET="$sock" \
+                ${umbrielBin} "$@"
+            }
+
+            has_commit_failure() {
+              local since="$1"
+              local logs
+              logs="$(${pkgs.systemd}/bin/journalctl -t umbriel --since "$since" --no-pager -q || true)"
+              if printf '%s\n' "$logs" | ${pkgs.gnugrep}/bin/grep -qE "output '[^']+': failed to commit configured state"; then
+                return 0
+              fi
+              local swapchain_fails
+              swapchain_fails="$(printf '%s\n' "$logs" | ${pkgs.gnugrep}/bin/grep -cE "Swapchain for output '[^']+' failed test" || true)"
+              [ "''${swapchain_fails:-0}" -ge 3 ]
+            }
+
+            wake_outputs() {
+              for sock in /run/user/*/umbriel-*.sock; do
+                [ -S "$sock" ] || continue
+                run_umbriel "$sock" msg dpms-on >/dev/null 2>&1 || true
+              done
+            }
+
             has_umbriel=0
             for sock in /run/user/*/umbriel-*.sock; do
               if [ -S "$sock" ]; then
@@ -91,9 +122,11 @@
             done
             [ "$has_umbriel" -eq 1 ] || exit 0
 
-            ${pkgs.coreutils}/bin/sleep 1.5
-            if ! ${pkgs.systemd}/bin/journalctl -t umbriel --since "-4 seconds" --no-pager -q \
-              | ${pkgs.gnugrep}/bin/grep -qE "output '[^']+': failed to commit configured state|Swapchain for output '[^']+' failed test"; then
+            # Give DRM/amdgpu time to finish link training and initial modeset after S3 resume
+            ${pkgs.coreutils}/bin/sleep 2
+            wake_outputs
+
+            if ! has_commit_failure "-6 seconds"; then
               exit 0
             fi
 
@@ -107,10 +140,18 @@
               bounce_vt=7
             fi
 
-            echo "umbriel-resume-recovery: DRM commit failure detected after resume; bouncing VT $orig_vt -> $bounce_vt -> $orig_vt"
-            ${pkgs.kbd}/bin/chvt "$bounce_vt" || exit 0
-            ${pkgs.coreutils}/bin/sleep 0.5
-            ${pkgs.kbd}/bin/chvt "$orig_vt" || true
+            for attempt in 1 2; do
+              echo "umbriel-resume-recovery: DRM commit failure detected after resume (attempt $attempt); bouncing VT $orig_vt -> $bounce_vt -> $orig_vt"
+              ${pkgs.kbd}/bin/chvt "$bounce_vt" || exit 0
+              ${pkgs.coreutils}/bin/sleep 1.5
+              check_since="$(${pkgs.coreutils}/bin/date '+%Y-%m-%d %H:%M:%S')"
+              ${pkgs.kbd}/bin/chvt "$orig_vt" || true
+              ${pkgs.coreutils}/bin/sleep 2
+              wake_outputs
+              if ! has_commit_failure "$check_since"; then
+                exit 0
+              fi
+            done
           '';
         };
       };
@@ -209,6 +250,8 @@
           lockscreen = {
             enabled = true;
             lock_before_suspend = true;
+            transition = [ "fade" ];
+            transition_duration = 300;
           };
           idle = {
             behavior_order = [
