@@ -357,6 +357,7 @@
           general = {
             mod_key = "Alt";
             autostart = [ "noctalia" ];
+            show_cheatsheet = false;
             xwayland = true;
             xwayland_native_resolution = true;
             xwayland_xsettings = true;
@@ -589,6 +590,14 @@
               action = "column-toggle-tabbed";
               repeat = false;
             };
+            "Mod+Shift+W" = {
+              action = "column-toggle-tab-bar";
+              repeat = false;
+            };
+            "Mod+BracketLeft" = "column-focus-tab-previous";
+            "Mod+BracketRight" = "column-focus-tab-next";
+            "Mod+Shift+BracketLeft" = "column-move-tab-previous";
+            "Mod+Shift+BracketRight" = "column-move-tab-next";
             "Mod+O" = {
               action = "overview-toggle";
               repeat = false;
@@ -648,6 +657,10 @@
             };
 
             # Session & config
+            "Mod+I" = {
+              action = "cheatsheet-toggle";
+              repeat = false;
+            };
             "Mod+Shift+C" = "config-reload";
             "Mod+Shift+E" = "session-quit";
             "Mod+Shift+Escape" = {
