@@ -12,8 +12,10 @@ final: prev:
 // prev.lib.optionalAttrs (prev ? gamescope-polaris) {
   # nixpkgs' gamescope 3.17.1 links system wlroots_0_20 and dropped wlroots'
   # deps (libseat etc.), but gamescope master still builds its bundled
-  # wlroots. Remove once Polaris adds them back.
+  # wlroots. Newer libinput also adds LIBINPUT_SWITCH_CAMERA_LENS_COVER, which
+  # triggers -Werror=switch in bundled wlroots 0.19. Remove once Polaris updates.
   gamescope-polaris = prev.gamescope-polaris.overrideAttrs (old: {
     buildInputs = old.buildInputs ++ final.wlroots_0_19.buildInputs;
+    mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwlroots:werror=false" ];
   });
 }
