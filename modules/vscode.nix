@@ -77,7 +77,6 @@
                 ms-vsliveshare.vsliveshare
                 angular.ng-template
                 csharpier.csharpier-vscode
-                github.copilot
                 github.copilot-chat
                 christian-kohler.npm-intellisense
                 ms-kubernetes-tools.vscode-kubernetes-tools
