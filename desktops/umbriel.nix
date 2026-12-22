@@ -14,6 +14,20 @@
         "hybrid-sleep.target"
         "suspend-then-hibernate.target"
       ];
+      physicalOutputs = map (m: m.name) config.myConfig.monitors;
+      connectorHelpers = ''
+        connected_outputs() {
+          local output status
+          for output in ${lib.escapeShellArgs physicalOutputs}; do
+            for status in /sys/class/drm/card*-"$output"/status; do
+              if [ -r "$status" ] && [ "$(<"$status")" = connected ]; then
+                echo "$output"
+                break
+              fi
+            done
+          done
+        }
+      '';
       umbrielBin = "${config.programs.umbriel.package}/bin/umbriel";
     in
     {
@@ -61,6 +75,8 @@
         serviceConfig = {
           Type = "oneshot";
           ExecStart = pkgs.writeShellScript "umbriel-pre-sleep" ''
+            ${connectorHelpers}
+            connected_outputs > /run/umbriel-before-sleep
             for sock in /run/user/*/umbriel-*.sock; do
               [ -S "$sock" ] || continue
               user="$(${pkgs.coreutils}/bin/stat -c '%U' "$sock" 2>/dev/null || true)"
@@ -97,7 +113,7 @@
             has_commit_failure() {
               local since="$1"
               local logs
-              logs="$(${pkgs.systemd}/bin/journalctl -t umbriel --since "$since" --no-pager -q || true)"
+              logs="$(${pkgs.systemd}/bin/journalctl -b -t umbriel --since "$since" --no-pager -q || true)"
               if printf '%s\n' "$logs" | ${pkgs.gnugrep}/bin/grep -qE "output '[^']+': failed to commit configured state"; then
                 return 0
               fi
@@ -106,10 +122,24 @@
               [ "''${swapchain_fails:-0}" -ge 3 ]
             }
 
+            ${connectorHelpers}
+            streaming_active() {
+              ${pkgs.jq}/bin/jq -e --argjson physical ${lib.escapeShellArg (builtins.toJSON physicalOutputs)} \
+                'any(.[] | select(.enabled); .name as $n | $physical | index($n) == null)' <<< "$1" >/dev/null
+            }
+
             wake_outputs() {
+              local sock output state
               for sock in /run/user/*/umbriel-*.sock; do
                 [ -S "$sock" ] || continue
-                run_umbriel "$sock" msg dpms-on >/dev/null 2>&1 || true
+                state="$(run_umbriel "$sock" outputs --json)" || state="[]"
+                streaming_active "$state" && continue
+                while read -r output; do
+                  if ${pkgs.jq}/bin/jq -e --arg name "$output" 'any(.[]; .name == $name and .enabled == false)' <<< "$state" >/dev/null; then
+                    run_umbriel "$sock" msg output-enable "$output"
+                  fi
+                  run_umbriel "$sock" msg dpms-on "$output" || true
+                done < <(connected_outputs)
               done
             }
 
@@ -122,11 +152,35 @@
             done
             [ "$has_umbriel" -eq 1 ] || exit 0
 
-            # Give DRM/amdgpu time to finish link training and initial modeset after S3 resume
-            ${pkgs.coreutils}/bin/sleep 2
-            wake_outputs
+            # Wait for stable connections, even with one monitor.
+            before=""
+            if [ -r /run/umbriel-before-sleep ]; then
+              before="$(</run/umbriel-before-sleep)"
+            fi
+            since="$(${pkgs.coreutils}/bin/date -d '6 seconds ago' '+%Y-%m-%d %H:%M:%S')"
+            current="$(connected_outputs)"
+            for poll in 1 2 3 4; do
+              ${pkgs.coreutils}/bin/sleep 1
+              previous="$current"
+              current="$(connected_outputs)"
+              if [ "$poll" -ge 2 ] && [ -n "$current" ] && [ "$current" = "$previous" ]; then
+                break
+              fi
+            done
 
-            if ! has_commit_failure "-6 seconds"; then
+            if [ -n "$current" ] && [ "$before" != "$current" ]; then
+              echo "Display connections changed during sleep: [$before] -> [$current]"
+              for sock in /run/user/*/umbriel-*.sock; do
+                [ -S "$sock" ] || continue
+                state="$(run_umbriel "$sock" outputs --json)" || continue
+                if ! streaming_active "$state"; then
+                  run_umbriel "$sock" msg config-reload
+                fi
+              done
+            fi
+            wake_outputs
+            ${pkgs.coreutils}/bin/sleep 2
+            if ! has_commit_failure "$since"; then
               exit 0
             fi
 
@@ -152,6 +206,33 @@
                 exit 0
               fi
             done
+
+            since="$(${pkgs.coreutils}/bin/date '+%Y-%m-%d %H:%M:%S.%6N')"
+            ${pkgs.coreutils}/bin/sleep 5
+            logs="$(${pkgs.systemd}/bin/journalctl -b -t umbriel --since "$since" -o cat --no-pager -q)"
+            while read -r output; do
+              failures="$(${pkgs.gnugrep}/bin/grep -Fc "Swapchain for output '$output' failed test" <<< "$logs" || true)"
+              [ "$failures" -ge 3 ] || continue
+              for sock in /run/user/*/umbriel-*.sock; do
+                [ -S "$sock" ] || continue
+                state="$(run_umbriel "$sock" outputs --json)" || continue
+                ${pkgs.jq}/bin/jq -e --arg name "$output" 'any(.[]; .enabled and .name == $name)' <<< "$state" >/dev/null || continue
+
+                streaming_active "$state" && continue
+                echo "Persistent swapchain failures on $output, resetting output"
+                if ${pkgs.jq}/bin/jq -e --arg name "$output" --arg connected "$(connected_outputs)" \
+                  'any(.[]; .enabled and .name != $name and (.name as $n | $connected | split("\n") | index($n) != null))' <<< "$state" >/dev/null; then
+                  run_umbriel "$sock" msg output-disable "$output"
+                  ${pkgs.coreutils}/bin/sleep 1
+                  run_umbriel "$sock" msg output-enable "$output" || run_umbriel "$sock" msg config-reload
+                else
+                  run_umbriel "$sock" msg dpms-off "$output"
+                  ${pkgs.coreutils}/bin/sleep 1
+                  run_umbriel "$sock" msg config-reload
+                fi
+                run_umbriel "$sock" msg dpms-on "$output" || wake_outputs
+              done
+            done < <(connected_outputs)
           '';
         };
       };
