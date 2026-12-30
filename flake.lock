@@ -481,11 +481,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1785557625,
-        "narHash": "sha256-WH04+JjPT2HBFX6wFz3TLzjPp4i5xqk5ieIFFwgK97I=",
+        "lastModified": 1798608841,
+        "narHash": "sha256-TDTq7AHnZ0tQIjEDR67XaU/8nHhKamdTCLz14Hbi1Wo=",
         "owner": "alex-bartleynees",
         "repo": "netclaw-nix",
-        "rev": "4de6e4efcc26bac1e39e7474defed40ba4b9b037",
+        "rev": "35a22a02dd5e695792e3aaec92c812bc4dda80d0",
         "type": "github"
       },
       "original": {
